@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Add a `skip-if-tag-exists` input to the `update-release-changelog` action, defaulting to `true`
+- Add a `skip-if-tag-exists` input to the `update-release-changelog` action, defaulting to `true` ([#351](https://github.com/MetaMask/github-tools/pull/351))
   - When the release tag (`v<version>`, derived from a `release/X.Y.Z` or `release/X.Y.Z-ota` branch name) already exists, the action skips the update and finishes successfully, instead of failing in `auto-changelog` with "Current version already has a tag". Pushes that land after tagging, such as the merge of the changelog PR or a merge of `stable`, no longer cause failed runs.
   - The skip is reported in the job summary, with the number of commits on the branch after the tag.
   - The skip applies whenever the tag exists, including a release that is not the most recent one. `auto-changelog` only rejected the most recent tag, so pushes to an older tagged release branch are now skipped too.
