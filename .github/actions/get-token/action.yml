@@ -73,10 +73,6 @@ runs:
             return core.setFailed('target-repository must include at least one repository.');
           }
 
-          const targetRepo = targetRepositories.length === 1
-            ? targetRepositories[0]
-            : targetRepositories;
-
           const response = await fetch(`${TOKEN_EXCHANGE_URL}/api/exchange/token`, {
             method: 'POST',
             headers: {
@@ -84,7 +80,7 @@ runs:
             },
             body: JSON.stringify({
               oidcToken: OIDC_TOKEN,
-              targetRepo,
+              targetRepo: targetRepositories,
               requested_permissions: requestedPermissions,
             }),
           });
