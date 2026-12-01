@@ -9,7 +9,7 @@ inputs:
     description: 'The permissions to request for the access token, in the format of "scope: permission", separated by newlines.'
     required: true
   target-repository:
-    description: 'The repository to target for the access token. Defaults to the current repository.'
+    description: 'The repository (or comma/newline-separated repositories) to target for the access token. Defaults to the current repository.'
     required: false
     default: '${{ github.repository }}'
 
@@ -60,6 +60,23 @@ runs:
               .map(line => line.split(':').map(part => part.trim()))
           );
 
+          const targetRepositories = [
+            ...new Set(
+              TARGET_REPOSITORY
+                .split(/[\n,]/)
+                .map(repo => repo.trim())
+                .filter(Boolean)
+            ),
+          ];
+
+          if (targetRepositories.length === 0) {
+            return core.setFailed('target-repository must include at least one repository.');
+          }
+
+          const targetRepo = targetRepositories.length === 1
+            ? targetRepositories[0]
+            : targetRepositories;
+
           const response = await fetch(`${TOKEN_EXCHANGE_URL}/api/exchange/token`, {
             method: 'POST',
             headers: {
@@ -67,7 +84,7 @@ runs:
             },
             body: JSON.stringify({
               oidcToken: OIDC_TOKEN,
-              targetRepo: TARGET_REPOSITORY,
+              targetRepo,
               requested_permissions: requestedPermissions,
             }),
           });

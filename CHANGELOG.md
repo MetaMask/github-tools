@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Support multiple comma- or newline-separated repositories in the `get-token` action's `target-repository` input
+  - Single-repository calls continue sending a string `targetRepo`, while multi-repository calls send an array for single-owner policies.
+
 ## [1.29.0]
 
 ### Added
