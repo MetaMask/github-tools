@@ -7,7 +7,7 @@ export type PullRequest = {
 };
 
 export type Reminder = {
-  byTeam: Record<string, PullRequest[]>;
+  byTeam: Map<string, PullRequest[]>;
   maintainer: {
     sharedByManyTeams: PullRequest[];
     noTeam: PullRequest[];

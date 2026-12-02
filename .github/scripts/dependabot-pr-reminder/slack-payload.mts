@@ -111,7 +111,7 @@ export function buildSlackPayload(
       owned.set(pullRequest.number, { pullRequest, teams: [team] });
     }
   };
-  for (const [team, pullRequests] of Object.entries(reminder.byTeam)) {
+  for (const [team, pullRequests] of reminder.byTeam) {
     for (const pullRequest of pullRequests) {
       own(pullRequest, team);
     }
@@ -172,12 +172,16 @@ export function buildSlackPayload(
   });
 
   const noteText = note?.trim() ? note : NOTE;
-  const noteSection = section(
-    [
-      sharedTeams ? `${tags(sharedTeams)} ${noteText}` : noteText,
-      ...(guideUrl ? [`<${guideUrl}|Read the full guide>`] : []),
-    ].join('\n'),
-  );
+  const noteSectionText = [
+    sharedTeams ? `${tags(sharedTeams)} ${noteText}` : noteText,
+    ...(guideUrl ? [`<${guideUrl}|Read the full guide>`] : []),
+  ].join('\n');
+  if (noteSectionText.length > MAX_SECTION_LENGTH) {
+    throw new Error(
+      `The reminder note is too long with its team tags and guide link: ${noteSectionText.length} characters, the limit is ${MAX_SECTION_LENGTH}`,
+    );
+  }
+  const noteSection = section(noteSectionText);
 
   return {
     text: [`Open Dependabot pull requests in ${repository}`, ...mentions].join(

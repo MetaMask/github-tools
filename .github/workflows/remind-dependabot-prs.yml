@@ -82,4 +82,5 @@ jobs:
         with:
           webhook: ${{ secrets.slack-webhook-url }}
           webhook-type: incoming-webhook
+          errors: true
           payload-file-path: ${{ steps.remind.outputs.payload-path }}

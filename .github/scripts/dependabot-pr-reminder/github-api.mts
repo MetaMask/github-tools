@@ -32,7 +32,7 @@ query($searchQuery: String!, $endCursor: String) {
         number
         title
         url
-        reviewRequests(first: 20) {
+        reviewRequests(first: 100) {
           nodes { requestedReviewer { __typename ... on Team { slug } } }
         }
         commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
