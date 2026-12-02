@@ -1,22 +1,15 @@
 name: Remind Dependabot PRs
 
-# Posts a Slack message listing open Dependabot PRs grouped by owning team.
+# Posts a Slack message of open Dependabot PRs, grouped by owning team.
 #
-# Caller requirements:
-#   - Name the calling workflow `remind-dependabot-prs.yml`.
-#   - Grant the job `contents`, `pull-requests`, `checks` and `statuses` read
-#     and `id-token: write`. A reusable workflow's permissions are capped by
-#     the caller's.
-#   - Have the environment named by `environment` (default `default-branch`).
-#     Protection rules or required reviewers on it will block scheduled runs.
-#   - Define the `TOKEN_EXCHANGE_URL` variable, with a token exchange policy
-#     allowing `contents: read` on MetaMask/MetaMask-planning.
-#   - Pass the `slack-webhook-url` secret.
+# The caller must be named `remind-dependabot-prs.yml` and grant `contents`,
+# `pull-requests`, `checks` and `statuses` read plus `id-token: write`. It also
+# needs the `default-branch` environment, a `TOKEN_EXCHANGE_URL` variable with a
+# policy allowing `contents: read` on MetaMask/MetaMask-planning, and the
+# `slack-webhook-url` secret.
 #
-# Note: the `@v1` references below only resolve after a github-tools release.
-# Pointing a caller at a branch ref is not enough for a pre-release smoke test:
-# this workflow also references `get-token@v1` and `remind-dependabot-prs@v1`
-# internally, so temporarily edit those inner `uses:` refs to the branch ref.
+# The `@v1` refs below only resolve after a release. To try a branch first,
+# point them at it.
 
 on:
   workflow_call:
@@ -45,17 +38,7 @@ on:
         required: false
         type: string
         default: ''
-        description: 'Link to a guide for handling these PRs, shown under the note. Empty for none'
-      reminder-note:
-        required: false
-        type: string
-        default: 'default'
-        description: 'Note shown under the counts, as Slack mrkdwn. `default` uses the built in note, empty for none. `{repository}` is replaced by the repository name'
-      environment:
-        required: false
-        type: string
-        default: 'default-branch'
-        description: 'Environment the job runs in, used for the token exchange'
+        description: 'Link to a guide for handling these PRs, shown in the message. Empty for none'
     secrets:
       slack-webhook-url:
         required: true
@@ -65,7 +48,7 @@ jobs:
   remind:
     name: Remind Dependabot PRs
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment }}
+    environment: default-branch
     permissions:
       contents: read
       pull-requests: read
@@ -92,7 +75,6 @@ jobs:
           fallback-team: ${{ inputs.fallback-team }}
           topology-ref: ${{ inputs.topology-ref }}
           shared-team-threshold: ${{ inputs.shared-team-threshold }}
-          reminder-note: ${{ inputs.reminder-note }}
           guide-url: ${{ inputs.guide-url }}
 
       - name: Send Slack notification

@@ -3,81 +3,64 @@ import { describe, expect, it } from 'vitest';
 import { classifyPullRequests } from '../../dependabot-pr-reminder/classify.mts';
 import { pr } from './fixtures.mts';
 
+const options = { sharedTeamThreshold: 3 };
+
 describe('classifyPullRequests', () => {
-  it('groups a PR under each remaining requested team', () => {
+  it('lists a PR under each requested team', () => {
     const pullRequest = pr({ requestedTeams: ['a', 'b'] });
-    const result = classifyPullRequests([pullRequest], { fallbackTeam: 'f' });
-    expect(result.byTeam.a).toStrictEqual([pullRequest]);
-    expect(result.byTeam.b).toStrictEqual([pullRequest]);
+
+    const { byTeam } = classifyPullRequests([pullRequest], options);
+
+    expect(byTeam).toStrictEqual({ a: [pullRequest], b: [pullRequest] });
   });
 
-  it('lists PRs with no teams under the fallback, approved or not', () => {
+  it('puts a PR with no team in the fallback', () => {
     const pullRequest = pr();
-    const result = classifyPullRequests([pullRequest], { fallbackTeam: 'f' });
-    expect(result.fallback.noTeam).toStrictEqual([pullRequest]);
+
+    const { fallback } = classifyPullRequests([pullRequest], options);
+
+    expect(fallback.noTeam).toStrictEqual([pullRequest]);
   });
 
-  it('filters other teams out when ownerTeams is set', () => {
-    const pullRequest = pr({ requestedTeams: ['ui', 'extension-platform'] });
-    const result = classifyPullRequests([pullRequest], {
-      ownerTeams: ['extension-platform'],
-      fallbackTeam: 'f',
+  it('keeps a PR with exactly the threshold under its teams', () => {
+    const pullRequest = pr({ requestedTeams: ['a', 'b', 'c'] });
+
+    const { byTeam, fallback } = classifyPullRequests([pullRequest], options);
+
+    expect(Object.keys(byTeam)).toStrictEqual(['a', 'b', 'c']);
+    expect(fallback.sharedByManyTeams).toStrictEqual([]);
+  });
+
+  it('puts a PR with more teams than the threshold in the fallback', () => {
+    const pullRequest = pr({ requestedTeams: ['a', 'b', 'c', 'd'] });
+
+    const { byTeam, fallback } = classifyPullRequests([pullRequest], options);
+
+    expect(byTeam).toStrictEqual({});
+    expect(fallback.sharedByManyTeams).toStrictEqual([pullRequest]);
+  });
+
+  it('only counts the owner teams, ignoring case and repeats', () => {
+    const pullRequest = pr({ requestedTeams: ['a', 'A', 'b', 'x', 'y', 'z'] });
+
+    const { byTeam, fallback } = classifyPullRequests([pullRequest], {
+      ...options,
+      ownerTeams: ['@MetaMask/a', 'b'],
     });
-    expect(Object.keys(result.byTeam)).toStrictEqual(['extension-platform']);
-    expect(result.byTeam['extension-platform']).toStrictEqual([pullRequest]);
+
+    expect(Object.keys(byTeam)).toStrictEqual(['a', 'b']);
+    expect(fallback.sharedByManyTeams).toStrictEqual([]);
   });
 
-  it('lists a PR under the fallback when ownerTeams leaves nothing', () => {
+  it('puts a PR in the fallback when no owner team is left', () => {
     const pullRequest = pr({ requestedTeams: ['ui'] });
-    const result = classifyPullRequests([pullRequest], {
+
+    const { byTeam, fallback } = classifyPullRequests([pullRequest], {
+      ...options,
       ownerTeams: ['extension-platform'],
-      fallbackTeam: 'f',
     });
-    expect(result.byTeam).toStrictEqual({});
-    expect(result.fallback.noTeam).toStrictEqual([pullRequest]);
-  });
 
-  it('normalizes team names before comparing and grouping', () => {
-    const pullRequest = pr({ requestedTeams: ['MetaMask/UI', 'Core'] });
-    const result = classifyPullRequests([pullRequest], {
-      ownerTeams: ['@metamask/core'],
-      fallbackTeam: 'f',
-    });
-    expect(Object.keys(result.byTeam)).toStrictEqual(['core']);
-  });
-
-  it('keeps a PR under its teams when it has exactly the threshold', () => {
-    const pullRequest = pr({ requestedTeams: ['a', 'b', 'c', 'd', 'e'] });
-    const result = classifyPullRequests([pullRequest], { fallbackTeam: 'f' });
-    expect(Object.keys(result.byTeam)).toStrictEqual(['a', 'b', 'c', 'd', 'e']);
-    expect(result.fallback.sharedByManyTeams).toStrictEqual([]);
-  });
-
-  it('moves a PR with more teams than the threshold to the fallback', () => {
-    const pullRequest = pr({ requestedTeams: ['a', 'b', 'c', 'd', 'e', 'f'] });
-    const result = classifyPullRequests([pullRequest], { fallbackTeam: 'f' });
-    expect(result.byTeam).toStrictEqual({});
-    expect(result.fallback.sharedByManyTeams).toStrictEqual([pullRequest]);
-  });
-
-  it('uses a custom threshold', () => {
-    const pullRequest = pr({ requestedTeams: ['a', 'b'] });
-    const result = classifyPullRequests([pullRequest], {
-      fallbackTeam: 'f',
-      sharedTeamThreshold: 1,
-    });
-    expect(result.fallback.sharedByManyTeams).toStrictEqual([pullRequest]);
-  });
-
-  it('counts only the owner teams and ignores repeats', () => {
-    const pullRequest = pr({
-      requestedTeams: ['a', 'A', 'b', 'x', 'y', 'z'],
-    });
-    const result = classifyPullRequests([pullRequest], {
-      ownerTeams: ['a', 'b'],
-      fallbackTeam: 'f',
-    });
-    expect(Object.keys(result.byTeam)).toStrictEqual(['a', 'b']);
-    expect(result.fallback.sharedByManyTeams).toStrictEqual([]);
+    expect(byTeam).toStrictEqual({});
+    expect(fallback.noTeam).toStrictEqual([pullRequest]);
   });
 });
