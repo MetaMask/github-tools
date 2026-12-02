@@ -29,14 +29,16 @@ describe('topology', () => {
   });
 
   describe('fetchTopology', () => {
-    it('reads topology.json at the ref with one request', async () => {
+    it('reads topology.json with one request', async () => {
       const run = vi
         .fn<() => Promise<string>>()
         .mockResolvedValue(JSON.stringify(topology));
 
       const result = await fetchTopology({
-        ref: 'feat/a b',
-        gh: { environment: {}, token: 't', run, sleep },
+        environment: {},
+        token: 't',
+        run,
+        sleep,
       });
 
       expect(result).toStrictEqual(topology);
@@ -45,7 +47,7 @@ describe('topology', () => {
         [
           '-H',
           'Accept: application/vnd.github.raw',
-          'repos/MetaMask/MetaMask-planning/contents/topology.json?ref=feat%2Fa%20b',
+          'repos/MetaMask/MetaMask-planning/contents/topology.json',
         ],
         { GH_TOKEN: 't' },
       );
@@ -54,7 +56,7 @@ describe('topology', () => {
     it('rejects a response that is not a JSON object', async () => {
       const run = vi.fn<() => Promise<string>>().mockResolvedValue('[]');
 
-      const result = fetchTopology({ gh: { environment: {}, run, sleep } });
+      const result = fetchTopology({ environment: {}, run, sleep });
 
       await expect(result).rejects.toThrow('not a JSON object');
     });
