@@ -21,7 +21,9 @@ const topology: Topology = {
 
 describe('normalizeTeamSlug', () => {
   it('lowercases and drops the @ and the org', () => {
-    expect(normalizeTeamSlug('@MetaMask/Core-Platform')).toBe('core-platform');
+    const slug = normalizeTeamSlug('@MetaMask/Core-Platform');
+
+    expect(slug).toBe('core-platform');
   });
 });
 
@@ -31,12 +33,12 @@ describe('fetchTopology', () => {
       .fn<() => Promise<string>>()
       .mockResolvedValue(JSON.stringify(topology));
 
-    expect(
-      await fetchTopology({
-        ref: 'feat/a b',
-        gh: { environment: {}, token: 't', run, sleep },
-      }),
-    ).toStrictEqual(topology);
+    const result = await fetchTopology({
+      ref: 'feat/a b',
+      gh: { environment: {}, token: 't', run, sleep },
+    });
+
+    expect(result).toStrictEqual(topology);
     expect(run).toHaveBeenCalledTimes(1);
     expect(run).toHaveBeenCalledWith(
       [
@@ -51,31 +53,43 @@ describe('fetchTopology', () => {
   it('rejects a response that is not a JSON object', async () => {
     const run = vi.fn<() => Promise<string>>().mockResolvedValue('[]');
 
-    await expect(
-      fetchTopology({ gh: { environment: {}, run, sleep } }),
-    ).rejects.toThrow('not a JSON object');
+    const result = fetchTopology({ gh: { environment: {}, run, sleep } });
+
+    await expect(result).rejects.toThrow('not a JSON object');
   });
 });
 
 describe('getSlackHandle', () => {
-  it('skips entries with fields that are not strings', () => {
-    const malformed = {
-      broken: { githubHandle: 5, slackHandle: { team: '@x' } },
-      wrongTeam: { githubHandle: '@MetaMask/b', slackHandle: { team: 123 } },
-      good: { githubHandle: '@MetaMask/c', slackHandle: { team: '@c-team' } },
-    } as unknown as Topology;
-
-    expect(getSlackHandle(malformed, 'c')).toBe('@c-team');
-    expect(getSlackHandle(malformed, 'b')).toBeUndefined();
-  });
-
   it('matches the team ignoring case, @ and the org', () => {
-    expect(getSlackHandle(topology, 'MetaMask/Core-Platform')).toBe(
-      '@core-platform-team',
-    );
+    const handle = getSlackHandle(topology, 'MetaMask/Core-Platform');
+
+    expect(handle).toBe('@core-platform-team');
   });
 
   it.each(['ui', 'none', 'unknown'])('has no handle for %s', (slug) => {
-    expect(getSlackHandle(topology, slug)).toBeUndefined();
+    const handle = getSlackHandle(topology, slug);
+
+    expect(handle).toBeUndefined();
+  });
+
+  it('skips a team whose github handle is not a string', () => {
+    const malformed = {
+      broken: { githubHandle: 5, slackHandle: { team: '@x' } },
+      good: { githubHandle: '@MetaMask/c', slackHandle: { team: '@c-team' } },
+    } as unknown as Topology;
+
+    const handle = getSlackHandle(malformed, 'c');
+
+    expect(handle).toBe('@c-team');
+  });
+
+  it('ignores a Slack handle that is not a string', () => {
+    const malformed = {
+      wrongTeam: { githubHandle: '@MetaMask/b', slackHandle: { team: 123 } },
+    } as unknown as Topology;
+
+    const handle = getSlackHandle(malformed, 'b');
+
+    expect(handle).toBeUndefined();
   });
 });

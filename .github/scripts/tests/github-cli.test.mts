@@ -9,9 +9,14 @@ describe('ghApi', () => {
     const run = vi.fn<() => Promise<string>>().mockResolvedValue('out');
     const environment = { GH_TOKEN: 'default', PATH: '/bin' };
 
-    expect(
-      await ghApi(['repos/a/b'], { token: 'other', environment, run, sleep }),
-    ).toBe('out');
+    const output = await ghApi(['repos/a/b'], {
+      token: 'other',
+      environment,
+      run,
+      sleep,
+    });
+
+    expect(output).toBe('out');
     expect(run).toHaveBeenCalledWith(['repos/a/b'], {
       GH_TOKEN: 'other',
       PATH: '/bin',
@@ -35,25 +40,34 @@ describe('ghApi', () => {
       .mockRejectedValueOnce(new Error(message))
       .mockResolvedValue('ok');
 
-    expect(
-      await ghApi(['x'], { environment: {}, retry: true, run, sleep }),
-    ).toBe('ok');
+    const output = await ghApi(['x'], {
+      environment: {},
+      retry: true,
+      run,
+      sleep,
+    });
+
+    expect(output).toBe('ok');
     expect(run).toHaveBeenCalledTimes(2);
   });
 
   it('reads the reason from stderr', async () => {
+    const error = Object.assign(new Error('Command failed'), {
+      stderr: 'gh: HTTP 503 Service Unavailable',
+    });
     const run = vi
       .fn<() => Promise<string>>()
-      .mockRejectedValueOnce(
-        Object.assign(new Error('Command failed'), {
-          stderr: 'gh: HTTP 503 Service Unavailable',
-        }),
-      )
+      .mockRejectedValueOnce(error)
       .mockResolvedValue('ok');
 
-    expect(
-      await ghApi(['x'], { environment: {}, retry: true, run, sleep }),
-    ).toBe('ok');
+    const output = await ghApi(['x'], {
+      environment: {},
+      retry: true,
+      run,
+      sleep,
+    });
+
+    expect(output).toBe('ok');
   });
 
   it('makes one attempt unless retry is on, since a write may not be safe to repeat', async () => {
@@ -61,9 +75,9 @@ describe('ghApi', () => {
       .fn<() => Promise<string>>()
       .mockRejectedValue(new Error('gh: HTTP 502 Bad Gateway'));
 
-    await expect(ghApi(['x'], { environment: {}, run, sleep })).rejects.toThrow(
-      '502',
-    );
+    const result = ghApi(['x'], { environment: {}, run, sleep });
+
+    await expect(result).rejects.toThrow('502');
     expect(run).toHaveBeenCalledTimes(1);
   });
 
@@ -76,9 +90,14 @@ describe('ghApi', () => {
       .fn<() => Promise<string>>()
       .mockRejectedValue(new Error(message));
 
-    await expect(
-      ghApi(['x'], { environment: {}, retry: true, run, sleep }),
-    ).rejects.toThrow(message);
+    const result = ghApi(['x'], {
+      environment: {},
+      retry: true,
+      run,
+      sleep,
+    });
+
+    await expect(result).rejects.toThrow(message);
     expect(run).toHaveBeenCalledTimes(1);
   });
 });
