@@ -16,18 +16,12 @@ export function normalizeTeamSlug(team: string): string {
     .replace(/^metamask\//u, '');
 }
 
-export async function fetchTopology({
-  ref = 'main',
-  gh,
-}: {
-  ref?: string;
-  gh: GhOptions;
-}): Promise<Topology> {
+export async function fetchTopology(gh: GhOptions): Promise<Topology> {
   const output = await ghApi(
     [
       '-H',
       'Accept: application/vnd.github.raw',
-      `repos/MetaMask/MetaMask-planning/contents/topology.json?ref=${encodeURIComponent(ref)}`,
+      'repos/MetaMask/MetaMask-planning/contents/topology.json',
     ],
     { ...gh, retry: true },
   );
