@@ -24,7 +24,7 @@ function reminder(parts: {
   noTeam?: PullRequest[];
 }): Reminder {
   return {
-    byTeam: parts.byTeam ?? {},
+    byTeam: new Map(Object.entries(parts.byTeam ?? {})),
     maintainer: {
       sharedByManyTeams: parts.shared ?? [],
       noTeam: parts.noTeam ?? [],
@@ -306,6 +306,32 @@ describe('slack-payload', () => {
       expect(note).toBe(
         '@a-team Custom note.\n<https://example.com/guide|Read the full guide>',
       );
+    });
+
+    it('accepts a note that fits in one section', () => {
+      const act = (): unknown =>
+        buildSlackPayload(reminder({ byTeam: { a: [pr()] } }), topology, {
+          ...options,
+          note: 'x'.repeat(2800),
+        });
+
+      expect(act).not.toThrow();
+    });
+
+    it.each([
+      ['a note over the limit', { note: 'x'.repeat(2801) }],
+      [
+        'a note that is too long once the guide link is added',
+        { note: 'x'.repeat(2790), guideUrl: 'https://example.com/guide' },
+      ],
+    ])('rejects %s', (_name, extra) => {
+      const act = (): unknown =>
+        buildSlackPayload(reminder({ byTeam: { a: [pr()] } }), topology, {
+          ...options,
+          ...extra,
+        });
+
+      expect(act).toThrow('The reminder note is too long');
     });
   });
 });

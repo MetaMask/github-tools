@@ -12,7 +12,12 @@ describe('classify', () => {
 
       const { byTeam } = classifyPullRequests([pullRequest], options);
 
-      expect(byTeam).toStrictEqual({ a: [pullRequest], b: [pullRequest] });
+      expect(byTeam).toStrictEqual(
+        new Map([
+          ['a', [pullRequest]],
+          ['b', [pullRequest]],
+        ]),
+      );
     });
 
     it('puts a PR with no team with the maintainer team', () => {
@@ -31,7 +36,7 @@ describe('classify', () => {
         options,
       );
 
-      expect(Object.keys(byTeam)).toStrictEqual(['a', 'b', 'c']);
+      expect([...byTeam.keys()]).toStrictEqual(['a', 'b', 'c']);
       expect(maintainer.sharedByManyTeams).toStrictEqual([]);
     });
 
@@ -43,7 +48,7 @@ describe('classify', () => {
         options,
       );
 
-      expect(byTeam).toStrictEqual({});
+      expect(byTeam.size).toBe(0);
       expect(maintainer.sharedByManyTeams).toStrictEqual([pullRequest]);
     });
 
@@ -57,7 +62,7 @@ describe('classify', () => {
         ownerTeams: ['@MetaMask/a', 'b'],
       });
 
-      expect(Object.keys(byTeam)).toStrictEqual(['a', 'b']);
+      expect([...byTeam.keys()]).toStrictEqual(['a', 'b']);
       expect(maintainer.sharedByManyTeams).toStrictEqual([]);
     });
 
@@ -69,8 +74,16 @@ describe('classify', () => {
         ownerTeams: ['extension-platform'],
       });
 
-      expect(byTeam).toStrictEqual({});
+      expect(byTeam.size).toBe(0);
       expect(maintainer.noTeam).toStrictEqual([pullRequest]);
+    });
+
+    it('lists a team named like an object property', () => {
+      const pullRequest = pr({ requestedTeams: ['constructor'] });
+
+      const { byTeam } = classifyPullRequests([pullRequest], options);
+
+      expect(byTeam.get('constructor')).toStrictEqual([pullRequest]);
     });
   });
 });

@@ -13,7 +13,7 @@ export function classifyPullRequests(
 ): Reminder {
   const owners = ownerTeams?.map(normalizeTeamSlug);
   const reminder: Reminder = {
-    byTeam: {},
+    byTeam: new Map(),
     maintainer: { sharedByManyTeams: [], noTeam: [] },
   };
 
@@ -28,7 +28,12 @@ export function classifyPullRequests(
       reminder.maintainer.sharedByManyTeams.push(pullRequest);
     } else if (teams.size > 0) {
       for (const team of teams) {
-        (reminder.byTeam[team] ??= []).push(pullRequest);
+        const teamPullRequests = reminder.byTeam.get(team);
+        if (teamPullRequests) {
+          teamPullRequests.push(pullRequest);
+        } else {
+          reminder.byTeam.set(team, [pullRequest]);
+        }
       }
     } else {
       reminder.maintainer.noTeam.push(pullRequest);
