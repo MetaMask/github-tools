@@ -70,7 +70,7 @@ runs:
           ];
 
           if (targetRepositories.length === 0) {
-            return core.setFailed('target-repository must include at least one repository.');
+            return core.setFailed('"target-repository" must include at least one repository.');
           }
 
           const response = await fetch(`${TOKEN_EXCHANGE_URL}/api/exchange/token`, {
