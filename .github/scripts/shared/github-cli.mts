@@ -9,6 +9,8 @@ export type GhOptions = {
   /** Used as `GH_TOKEN` instead of the one in `environment`. */
   token?: string | undefined;
   environment: NodeJS.ProcessEnv;
+  /** Retry transient failures. Only for requests that are safe to repeat. */
+  retry?: boolean;
   /** Replaced in tests. */
   run?: (args: string[], environment: NodeJS.ProcessEnv) => Promise<string>;
   /** Replaced in tests. */
@@ -16,9 +18,9 @@ export type GhOptions = {
 };
 
 // Only retry what can succeed later. A 401, 403 or 404 can't, and retrying
-// would only use up the rate limit.
+// would only use up the rate limit. These are the messages `gh` prints.
 const TRANSIENT_ERROR =
-  /\bHTTP (?:429|500|502|503|504)\b|rate limit|ECONNRESET|ECONNREFUSED|EAI_AGAIN|ENETUNREACH|ETIMEDOUT|socket hang up/iu;
+  /\bHTTP (?:429|500|502|503|504)\b|rate limit|connection (?:refused|reset by peer)|i\/o timeout|TLS handshake timeout|error connecting to|unexpected EOF/iu;
 
 function isTransient(error: unknown): boolean {
   const { stderr } = error as { stderr?: unknown };
@@ -40,18 +42,25 @@ async function runGhApi(
 
 export async function ghApi(
   args: string[],
-  { token, environment, run = runGhApi, sleep }: GhOptions,
+  {
+    token,
+    environment,
+    retry: shouldRetry = false,
+    run = runGhApi,
+    sleep,
+  }: GhOptions,
 ): Promise<string> {
   const env = token ? { ...environment, GH_TOKEN: token } : environment;
   return await retry(async () => await run(args, env), {
-    maxAttempts: 3,
+    maxAttempts: shouldRetry ? 3 : 1,
     delayMilliseconds: 2_000,
     shouldRetry: isTransient,
     sleep,
   });
 }
 
-// Runs a query that takes `$endCursor`, and returns one response per page.
+// Runs a read only query that takes `$endCursor`, and returns one response per
+// page. It is retried, since repeating a query is safe.
 export async function ghGraphqlPages<Response>(
   query: string,
   variables: Record<string, string>,
@@ -69,7 +78,7 @@ export async function ghGraphqlPages<Response>(
         `${key}=${value}`,
       ]),
     ],
-    options,
+    { ...options, retry: true },
   );
   return JSON.parse(output) as Response[];
 }

@@ -58,6 +58,17 @@ describe('fetchTopology', () => {
 });
 
 describe('getSlackHandle', () => {
+  it('skips entries with fields that are not strings', () => {
+    const malformed = {
+      broken: { githubHandle: 5, slackHandle: { team: '@x' } },
+      wrongTeam: { githubHandle: '@MetaMask/b', slackHandle: { team: 123 } },
+      good: { githubHandle: '@MetaMask/c', slackHandle: { team: '@c-team' } },
+    } as unknown as Topology;
+
+    expect(getSlackHandle(malformed, 'c')).toBe('@c-team');
+    expect(getSlackHandle(malformed, 'b')).toBeUndefined();
+  });
+
   it('matches the team ignoring case, @ and the org', () => {
     expect(getSlackHandle(topology, 'MetaMask/Core-Platform')).toBe(
       '@core-platform-team',

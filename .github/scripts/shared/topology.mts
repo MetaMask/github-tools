@@ -29,7 +29,7 @@ export async function fetchTopology({
       'Accept: application/vnd.github.raw',
       `repos/MetaMask/MetaMask-planning/contents/topology.json?ref=${encodeURIComponent(ref)}`,
     ],
-    gh,
+    { ...gh, retry: true },
   );
   const topology: unknown = JSON.parse(output);
   if (
@@ -50,12 +50,11 @@ export function getSlackHandle(
   const wanted = normalizeTeamSlug(slug);
   const team = Object.values(topology).find(
     (candidate) =>
-      candidate?.githubHandle &&
+      typeof candidate?.githubHandle === 'string' &&
       normalizeTeamSlug(candidate.githubHandle) === wanted,
   );
-  const handle = team?.slackHandle?.team?.trim();
-  if (!handle) {
-    return undefined;
-  }
-  return handle;
+  const handle = team?.slackHandle?.team;
+  return typeof handle === 'string' && handle.trim()
+    ? handle.trim()
+    : undefined;
 }

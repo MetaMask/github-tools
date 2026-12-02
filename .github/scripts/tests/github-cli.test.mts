@@ -23,14 +23,21 @@ describe('ghApi', () => {
     'gh: HTTP 429 Too Many Requests',
     'gh: HTTP 502 Bad Gateway',
     'gh: API rate limit exceeded',
-    'read ECONNRESET',
-  ])('retries %s', async (message) => {
+    'Get "https://api.github.com/user": dial tcp 140.82.112.5:443: connect: connection refused',
+    'read tcp 10.0.0.2:5000->140.82.112.5:443: read: connection reset by peer',
+    'Get "https://api.github.com/user": dial tcp: i/o timeout',
+    'net/http: TLS handshake timeout',
+    'error connecting to api.github.com\ncheck your internet connection',
+    'Get "https://api.github.com/user": unexpected EOF',
+  ])('retries %s when retry is on', async (message) => {
     const run = vi
       .fn<() => Promise<string>>()
       .mockRejectedValueOnce(new Error(message))
       .mockResolvedValue('ok');
 
-    expect(await ghApi(['x'], { environment: {}, run, sleep })).toBe('ok');
+    expect(
+      await ghApi(['x'], { environment: {}, retry: true, run, sleep }),
+    ).toBe('ok');
     expect(run).toHaveBeenCalledTimes(2);
   });
 
@@ -44,7 +51,20 @@ describe('ghApi', () => {
       )
       .mockResolvedValue('ok');
 
-    expect(await ghApi(['x'], { environment: {}, run, sleep })).toBe('ok');
+    expect(
+      await ghApi(['x'], { environment: {}, retry: true, run, sleep }),
+    ).toBe('ok');
+  });
+
+  it('makes one attempt unless retry is on, since a write may not be safe to repeat', async () => {
+    const run = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValue(new Error('gh: HTTP 502 Bad Gateway'));
+
+    await expect(ghApi(['x'], { environment: {}, run, sleep })).rejects.toThrow(
+      '502',
+    );
+    expect(run).toHaveBeenCalledTimes(1);
   });
 
   it.each([
@@ -56,9 +76,9 @@ describe('ghApi', () => {
       .fn<() => Promise<string>>()
       .mockRejectedValue(new Error(message));
 
-    await expect(ghApi(['x'], { environment: {}, run, sleep })).rejects.toThrow(
-      message,
-    );
+    await expect(
+      ghApi(['x'], { environment: {}, retry: true, run, sleep }),
+    ).rejects.toThrow(message);
     expect(run).toHaveBeenCalledTimes(1);
   });
 });
@@ -86,5 +106,16 @@ describe('ghGraphqlPages', () => {
       ],
       expect.anything(),
     );
+  });
+
+  it('retries a transient failure, since a query is safe to repeat', async () => {
+    const run = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new Error('gh: HTTP 502 Bad Gateway'))
+      .mockResolvedValue('[]');
+
+    await ghGraphqlPages('query { a }', {}, { environment: {}, run, sleep });
+
+    expect(run).toHaveBeenCalledTimes(2);
   });
 });

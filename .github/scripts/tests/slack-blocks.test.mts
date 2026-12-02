@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { escapeSlack, section, truncateText } from '../shared/slack-blocks.mts';
+import {
+  MAX_SECTION_LENGTH,
+  escapeAndTruncate,
+  escapeSlack,
+  section,
+} from '../shared/slack-blocks.mts';
 
 describe('escapeSlack', () => {
   it('escapes &, < and >', () => {
@@ -8,13 +13,27 @@ describe('escapeSlack', () => {
   });
 });
 
-describe('truncateText', () => {
-  it('leaves short text alone', () => {
-    expect(truncateText('abc', 3)).toBe('abc');
+describe('escapeAndTruncate', () => {
+  it('escapes text that fits', () => {
+    expect(escapeAndTruncate('a & b', 10)).toBe('a &amp; b');
   });
 
-  it('cuts long text to the limit with an ellipsis', () => {
-    expect(truncateText('abcdef', 4)).toBe('abc…');
+  it('cuts by the escaped length, not the original length', () => {
+    const result = escapeAndTruncate('&'.repeat(601), MAX_SECTION_LENGTH);
+
+    expect(result.length).toBeLessThanOrEqual(MAX_SECTION_LENGTH);
+    expect(result.endsWith('…')).toBe(true);
+  });
+
+  it('never cuts an escape sequence in half', () => {
+    const result = escapeAndTruncate('&&&&', 8);
+
+    expect(result).toBe('&amp;…');
+  });
+
+  it('never cuts an emoji in half', () => {
+    expect(escapeAndTruncate('a😀bc', 3)).toBe('a…');
+    expect(escapeAndTruncate('a😀bc', 4)).toBe('a😀…');
   });
 });
 
