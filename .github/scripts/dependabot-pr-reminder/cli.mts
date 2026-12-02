@@ -38,8 +38,8 @@ async function main(environment: NodeJS.ProcessEnv): Promise<void> {
   let topology: Topology = {};
   try {
     topology = await fetchTopology({
-      ref: environment.TOPOLOGY_REF?.trim() ? environment.TOPOLOGY_REF : 'main',
-      gh: { environment, token: planningToken },
+      environment,
+      token: planningToken,
     });
   } catch (error) {
     console.log(

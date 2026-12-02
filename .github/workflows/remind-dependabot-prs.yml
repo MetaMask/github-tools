@@ -24,11 +24,6 @@ on:
         type: string
         default: 'core-platform'
         description: 'Team slug used for PRs that cannot be attributed to a team'
-      topology-ref:
-        required: false
-        type: string
-        default: 'main'
-        description: 'Git ref of MetaMask-planning to read topology.json from'
       shared-team-threshold:
         required: false
         type: number
@@ -73,7 +68,6 @@ jobs:
           planning-token: ${{ steps.planning-token.outputs.token }}
           owner-teams: ${{ inputs.owner-teams }}
           fallback-team: ${{ inputs.fallback-team }}
-          topology-ref: ${{ inputs.topology-ref }}
           shared-team-threshold: ${{ inputs.shared-team-threshold }}
           guide-url: ${{ inputs.guide-url }}
 

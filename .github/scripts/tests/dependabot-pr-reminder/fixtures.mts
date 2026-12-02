@@ -1,4 +1,4 @@
-import type { ReminderBlock } from '../../dependabot-pr-reminder/slack-payload.mts';
+import type { buildSlackPayload } from '../../dependabot-pr-reminder/slack-payload.mts';
 import type { PullRequest } from '../../dependabot-pr-reminder/types.mts';
 
 export function pr(overrides: Partial<PullRequest> = {}): PullRequest {
@@ -12,6 +12,8 @@ export function pr(overrides: Partial<PullRequest> = {}): PullRequest {
   };
 }
 
-export function sectionText(block: ReminderBlock | undefined): string {
+type Block = ReturnType<typeof buildSlackPayload>['blocks'][number];
+
+export function sectionText(block: Block | undefined): string {
   return block && 'text' in block ? block.text.text : '';
 }

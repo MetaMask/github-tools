@@ -16,10 +16,6 @@ inputs:
     description: 'Team slug used for PRs that cannot be attributed to a team.'
     required: false
     default: 'core-platform'
-  topology-ref:
-    description: 'Git ref of MetaMask-planning to read topology.json from.'
-    required: false
-    default: 'main'
   shared-team-threshold:
     description: 'A PR requested from more than this many teams is listed under the fallback team.'
     required: false
@@ -55,7 +51,6 @@ runs:
         PLANNING_TOKEN: ${{ inputs.planning-token }}
         OWNER_TEAMS: ${{ inputs.owner-teams }}
         FALLBACK_TEAM: ${{ inputs.fallback-team }}
-        TOPOLOGY_REF: ${{ inputs.topology-ref }}
         SHARED_TEAM_THRESHOLD: ${{ inputs.shared-team-threshold }}
         GUIDE_URL: ${{ inputs.guide-url }}
       run: |
