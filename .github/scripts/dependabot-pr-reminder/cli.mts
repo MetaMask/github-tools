@@ -1,7 +1,5 @@
-import { realpathSync } from 'node:fs';
 import { appendFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { fetchTopology } from '../shared/topology.mts';
 import type { Topology } from '../shared/topology.mts';
@@ -10,7 +8,7 @@ import { fetchDependabotPullRequests } from './github-api.mts';
 import { buildSlackPayload } from './slack-payload.mts';
 import { parseOwnerTeams, parseSharedTeamThreshold } from './teams.mts';
 
-export async function main(environment: NodeJS.ProcessEnv): Promise<void> {
+async function main(environment: NodeJS.ProcessEnv): Promise<void> {
   const repository = environment.GITHUB_REPOSITORY;
   const fallbackTeam = environment.FALLBACK_TEAM;
   const planningToken = environment.PLANNING_TOKEN;
@@ -62,13 +60,7 @@ export async function main(environment: NodeJS.ProcessEnv): Promise<void> {
   await appendFile(outputPath, `has-prs=true\npayload-path=${payloadPath}\n`);
 }
 
-// Real paths, so starting it through a symlinked directory still runs it.
-if (
-  process.argv[1] &&
-  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
-) {
-  main(process.env).catch((error: unknown) => {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exitCode = 1;
-  });
-}
+main(process.env).catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
+});
