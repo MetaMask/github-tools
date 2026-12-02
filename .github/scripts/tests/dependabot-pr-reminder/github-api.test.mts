@@ -46,66 +46,68 @@ async function fetchFrom(...pages: Node[][]): Promise<PullRequest[]> {
   });
 }
 
-describe('fetchDependabotPullRequests', () => {
-  it('needs one request for one page and searches for open Dependabot PRs', async () => {
-    const run = runReturning([node()]);
-    await fetchDependabotPullRequests('MetaMask/core', {
-      environment: {},
-      run,
+describe('github-api', () => {
+  describe('fetchDependabotPullRequests', () => {
+    it('needs one request for one page and searches for open Dependabot PRs', async () => {
+      const run = runReturning([node()]);
+      await fetchDependabotPullRequests('MetaMask/core', {
+        environment: {},
+        run,
+      });
+
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(run.mock.calls[0]?.[0]).toContain(
+        'searchQuery=repo:MetaMask/core is:pr is:open draft:false author:app/dependabot',
+      );
     });
 
-    expect(run).toHaveBeenCalledTimes(1);
-    expect(run.mock.calls[0]?.[0]).toContain(
-      'searchQuery=repo:MetaMask/core is:pr is:open draft:false author:app/dependabot',
-    );
-  });
+    it('maps the PRs of every page', async () => {
+      const pullRequests = await fetchFrom(
+        [node({ number: 1 })],
+        [node({ number: 2 })],
+      );
 
-  it('maps the PRs of every page', async () => {
-    const pullRequests = await fetchFrom(
-      [node({ number: 1 })],
-      [node({ number: 2 })],
-    );
-
-    expect(pullRequests.map(({ number }) => number)).toStrictEqual([1, 2]);
-    expect(pullRequests[0]).toStrictEqual({
-      number: 1,
-      title: 'Bump foo',
-      url: 'https://github.com/MetaMask/example/pull/7',
-      requestedTeams: [],
-      ciState: 'unknown',
+      expect(pullRequests.map(({ number }) => number)).toStrictEqual([1, 2]);
+      expect(pullRequests[0]).toStrictEqual({
+        number: 1,
+        title: 'Bump foo',
+        url: 'https://github.com/MetaMask/example/pull/7',
+        requestedTeams: [],
+        ciState: 'unknown',
+      });
     });
-  });
 
-  it('keeps requested teams and ignores requested users', async () => {
-    const pullRequests = await fetchFrom([
-      node({
-        reviewRequests: {
-          nodes: [
-            { requestedReviewer: { __typename: 'Team', slug: 'wallet' } },
-            { requestedReviewer: { __typename: 'User' } },
-            { requestedReviewer: null },
-          ],
-        },
-      }),
-    ]);
+    it('keeps requested teams and ignores requested users', async () => {
+      const pullRequests = await fetchFrom([
+        node({
+          reviewRequests: {
+            nodes: [
+              { requestedReviewer: { __typename: 'Team', slug: 'wallet' } },
+              { requestedReviewer: { __typename: 'User' } },
+              { requestedReviewer: null },
+            ],
+          },
+        }),
+      ]);
 
-    expect(pullRequests[0]?.requestedTeams).toStrictEqual(['wallet']);
-  });
+      expect(pullRequests[0]?.requestedTeams).toStrictEqual(['wallet']);
+    });
 
-  it.each([
-    [{ state: 'SUCCESS' }, 'passing'],
-    [{ state: 'FAILURE' }, 'failing'],
-    [{ state: 'ERROR' }, 'failing'],
-    [{ state: 'PENDING' }, 'pending'],
-    [{ state: 'EXPECTED' }, 'pending'],
-    [null, 'unknown'],
-  ])('maps the status %j to %s', async (statusCheckRollup, ciState) => {
-    const pullRequests = await fetchFrom([
-      node({
-        commits: { nodes: [{ commit: { statusCheckRollup } }] },
-      }),
-    ]);
+    it.each([
+      [{ state: 'SUCCESS' }, 'passing'],
+      [{ state: 'FAILURE' }, 'failing'],
+      [{ state: 'ERROR' }, 'failing'],
+      [{ state: 'PENDING' }, 'pending'],
+      [{ state: 'EXPECTED' }, 'pending'],
+      [null, 'unknown'],
+    ])('maps the status %j to %s', async (statusCheckRollup, ciState) => {
+      const pullRequests = await fetchFrom([
+        node({
+          commits: { nodes: [{ commit: { statusCheckRollup } }] },
+        }),
+      ]);
 
-    expect(pullRequests[0]?.ciState).toBe(ciState);
+      expect(pullRequests[0]?.ciState).toBe(ciState);
+    });
   });
 });

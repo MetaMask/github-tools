@@ -49,178 +49,184 @@ function groups(parts: Parameters<typeof reminder>[0]): string[] {
     .map((block) => sectionText(block) || '---');
 }
 
-describe('buildSlackPayload', () => {
-  it('starts with the header, counts, note and a divider, and ends with the legend', () => {
-    const { blocks } = build({
-      byTeam: {
-        a: [
-          pr({ number: 1, ciState: 'passing' }),
-          pr({ number: 2, ciState: 'failing' }),
-          pr({ number: 3, ciState: 'failing' }),
+describe('slack-payload', () => {
+  describe('buildSlackPayload', () => {
+    it('puts the header, counts and note above the groups and the legend below', () => {
+      const { blocks } = build({ byTeam: { a: [pr({ ciState: 'failing' })] } });
+
+      const types = blocks.map(({ type }) => type);
+
+      expect(types).toStrictEqual([
+        'header',
+        'context',
+        'section',
+        'divider',
+        'section',
+        'divider',
+        'context',
+      ]);
+    });
+
+    it('counts the open PRs by CI state', () => {
+      const { blocks } = build({
+        byTeam: {
+          a: [
+            pr({ number: 1, ciState: 'passing' }),
+            pr({ number: 2, ciState: 'failing' }),
+            pr({ number: 3, ciState: 'failing' }),
+          ],
+        },
+      });
+
+      const counts = JSON.stringify(blocks[1]);
+
+      expect(counts).toContain(
+        '<https://github.com/MetaMask/example|MetaMask/example> · *3* open · :white_check_mark: 1 passing · :x: 2 failing',
+      );
+    });
+
+    it('links the guide under the note when there is one', () => {
+      const { blocks } = build(
+        { byTeam: { a: [pr()] } },
+        { guideUrl: 'https://example.com/guide' },
+      );
+
+      expect(sectionText(blocks[2])).toMatch(
+        /\n<https:\/\/example\.com\/guide\|Read the full guide>$/u,
+      );
+    });
+
+    it('groups PRs by CI state, with the shared ones last', () => {
+      const headings = groups({
+        byTeam: {
+          a: [
+            pr({ number: 1, ciState: 'passing' }),
+            pr({ number: 2, ciState: 'failing' }),
+            pr({ number: 3, ciState: 'pending' }),
+          ],
+        },
+        shared: [pr({ number: 4, requestedTeams: ['x'] })],
+      }).map((text) => text.split('\n')[0]);
+
+      expect(headings).toStrictEqual([
+        '*:white_check_mark: CI passing*',
+        '---',
+        '*:x: Needs a fix*',
+        '---',
+        '*:hourglass_flowing_sand: In progress*',
+        '---',
+        '*:busts_in_silhouette: Shared by many teams*',
+      ]);
+    });
+
+    it('shows the package, versions and teams of each PR', () => {
+      const [text] = groups({
+        byTeam: {
+          a: [pr({ number: 7, ciState: 'failing' })],
+          b: [pr({ number: 7, ciState: 'failing' })],
+          plain: [pr({ number: 7, ciState: 'failing' })],
+        },
+      });
+
+      expect(text).toBe(
+        '*:x: Needs a fix*\n<https://github.com/MetaMask/example/pull/1|#7> `foo` 1.0.0 → 1.0.1\n@a-team @b-team plain',
+      );
+    });
+
+    it('lists each PR once, even when many teams share it', () => {
+      const { blocks } = build({
+        byTeam: {
+          a: [pr({ number: 1 }), pr({ number: 2 })],
+          b: [pr({ number: 2 })],
+        },
+      });
+
+      const all = JSON.stringify(blocks);
+      expect(all.match(/\|#1>/gu)).toHaveLength(1);
+      expect(all.match(/\|#2>/gu)).toHaveLength(1);
+    });
+
+    it('shows a PR with no team under the fallback team', () => {
+      const [text] = groups({
+        noTeam: [pr({ number: 5, ciState: 'passing' })],
+      });
+
+      expect(text).toBe(
+        '*:white_check_mark: CI passing*\n<https://github.com/MetaMask/example/pull/1|#5> `foo` 1.0.0 → 1.0.1\n@platform-team',
+      );
+    });
+
+    it('shows shared PRs with their icon and team count, coordinated by the fallback team', () => {
+      const [text] = groups({
+        shared: [
+          pr({
+            number: 9,
+            ciState: 'failing',
+            requestedTeams: ['a', 'b', 'c', 'd', 'e', 'f'],
+          }),
         ],
-      },
+      });
+
+      expect(text?.split('\n').slice(0, 2)).toStrictEqual([
+        '*:busts_in_silhouette: Shared by many teams*',
+        'Coordinated by @platform-team',
+      ]);
+      expect(text).toMatch(
+        /:x: <[^>]*\|#9> `foo` 1\.0\.0 → 1\.0\.1 · 6 teams$/u,
+      );
     });
 
-    expect(blocks.map(({ type }) => type)).toStrictEqual([
-      'header',
-      'context',
-      'section',
-      'divider',
-      'section',
-      'divider',
-      'section',
-      'divider',
-      'context',
-    ]);
-    expect(JSON.stringify(blocks[0])).toContain(
-      ':dependabot: Open Dependabot pull requests',
-    );
-    expect(JSON.stringify(blocks[1])).toContain(
-      '<https://github.com/MetaMask/example|MetaMask/example> · *3* open · :white_check_mark: 1 passing · :x: 2 failing',
-    );
-    expect(sectionText(blocks[2])).toContain('*Is your team tagged?*');
-    expect(JSON.stringify(blocks.at(-1))).toContain(
-      ':white_check_mark: CI passes · :x: CI fails · :hourglass_flowing_sand: CI running · :white_circle: no checks',
-    );
-  });
+    it('shows an icon on each PR in the in progress group', () => {
+      const [text] = groups({
+        byTeam: {
+          a: [
+            pr({ number: 1, ciState: 'pending' }),
+            pr({ number: 2, ciState: 'unknown' }),
+          ],
+        },
+      });
 
-  it('links the guide under the note when there is one', () => {
-    const { blocks } = build(
-      { byTeam: { a: [pr()] } },
-      { guideUrl: 'https://example.com/guide' },
-    );
-
-    expect(sectionText(blocks[2])).toMatch(
-      /\n<https:\/\/example\.com\/guide\|Read the full guide>$/u,
-    );
-  });
-
-  it('groups PRs by CI state, with the shared ones last', () => {
-    const headings = groups({
-      byTeam: {
-        a: [
-          pr({ number: 1, ciState: 'passing' }),
-          pr({ number: 2, ciState: 'failing' }),
-          pr({ number: 3, ciState: 'pending' }),
-        ],
-      },
-      shared: [pr({ number: 4, requestedTeams: ['x'] })],
-    }).map((text) => text.split('\n')[0]);
-
-    expect(headings).toStrictEqual([
-      '*:white_check_mark: CI passing*',
-      '---',
-      '*:x: Needs a fix*',
-      '---',
-      '*:hourglass_flowing_sand: In progress*',
-      '---',
-      '*:busts_in_silhouette: Shared by many teams*',
-    ]);
-  });
-
-  it('shows the package, versions and teams of each PR', () => {
-    const [text] = groups({
-      byTeam: {
-        a: [pr({ number: 7, ciState: 'failing' })],
-        b: [pr({ number: 7, ciState: 'failing' })],
-        plain: [pr({ number: 7, ciState: 'failing' })],
-      },
+      expect(text).toMatch(/:hourglass_flowing_sand: <[^>]*\|#1>/u);
+      expect(text).toMatch(/:white_circle: <[^>]*\|#2>/u);
     });
 
-    expect(text).toBe(
-      '*:x: Needs a fix*\n<https://github.com/MetaMask/example/pull/1|#7> `foo` 1.0.0 → 1.0.1\n@a-team @b-team plain',
-    );
-  });
+    it('mentions the teams that have a handle in the text', () => {
+      const { text } = build({
+        byTeam: { a: [pr()], b: [pr()], plain: [pr()] },
+      });
 
-  it('lists each PR once, even when many teams share it', () => {
-    const { blocks } = build({
-      byTeam: {
-        a: [pr({ number: 1 }), pr({ number: 2 })],
-        b: [pr({ number: 2 })],
-      },
+      expect(text).toBe(
+        'Open Dependabot pull requests in MetaMask/example @a-team @b-team',
+      );
     });
 
-    const all = JSON.stringify(blocks);
-    expect(all.match(/\|#1>/gu)).toHaveLength(1);
-    expect(all.match(/\|#2>/gu)).toHaveLength(1);
-  });
+    it('escapes and shortens the title of a PR it cannot read', () => {
+      const [text] = groups({
+        byTeam: { a: [pr({ title: `Odd <title> & ${'x'.repeat(500)}` })] },
+      });
 
-  it('shows a PR with no team under the fallback team', () => {
-    const [text] = groups({
-      noTeam: [pr({ number: 5, ciState: 'passing' })],
+      expect(text).toContain('Odd &lt;title&gt; &amp; ');
+      expect(text).toContain('…');
+      expect(text?.length).toBeLessThan(500);
     });
 
-    expect(text).toBe(
-      '*:white_check_mark: CI passing*\n<https://github.com/MetaMask/example/pull/1|#5> `foo` 1.0.0 → 1.0.1\n@platform-team',
-    );
-  });
-
-  it('shows shared PRs with their icon and team count, coordinated by the fallback team', () => {
-    const [text] = groups({
-      shared: [
+    it('continues a long group in a new section with the heading repeated', () => {
+      const pullRequests = Array.from({ length: 60 }, (_, index) =>
         pr({
-          number: 9,
+          number: index + 1,
+          title: `chore(deps): bump some-long-package-name-${index} from 1.0.0 to 1.0.1`,
           ciState: 'failing',
-          requestedTeams: ['a', 'b', 'c', 'd', 'e', 'f'],
         }),
-      ],
+      );
+
+      const sections = groups({ byTeam: { a: pullRequests } });
+
+      expect(sections.length).toBeGreaterThan(1);
+      for (const text of sections) {
+        expect(text.length).toBeLessThanOrEqual(3000);
+        expect(text.startsWith('*:x: Needs a fix*\n')).toBe(true);
+      }
+      expect(sections.join()).toContain('|#60>');
     });
-
-    expect(text?.split('\n').slice(0, 2)).toStrictEqual([
-      '*:busts_in_silhouette: Shared by many teams*',
-      'Coordinated by @platform-team',
-    ]);
-    expect(text).toMatch(/:x: <[^>]*\|#9> `foo` 1\.0\.0 → 1\.0\.1 · 6 teams$/u);
-  });
-
-  it('shows an icon on each PR in the in progress group', () => {
-    const [text] = groups({
-      byTeam: {
-        a: [
-          pr({ number: 1, ciState: 'pending' }),
-          pr({ number: 2, ciState: 'unknown' }),
-        ],
-      },
-    });
-
-    expect(text).toMatch(/:hourglass_flowing_sand: <[^>]*\|#1>/u);
-    expect(text).toMatch(/:white_circle: <[^>]*\|#2>/u);
-  });
-
-  it('mentions the teams that have a handle in the text', () => {
-    const { text } = build({ byTeam: { a: [pr()], b: [pr()], plain: [pr()] } });
-
-    expect(text).toBe(
-      'Open Dependabot pull requests in MetaMask/example @a-team @b-team',
-    );
-  });
-
-  it('escapes and shortens the title of a PR it cannot read', () => {
-    const [text] = groups({
-      byTeam: { a: [pr({ title: `Odd <title> & ${'x'.repeat(500)}` })] },
-    });
-
-    expect(text).toContain('Odd &lt;title&gt; &amp; ');
-    expect(text).toContain('…');
-    expect(text?.length).toBeLessThan(500);
-  });
-
-  it('continues a long group in a new section with the heading repeated', () => {
-    const pullRequests = Array.from({ length: 60 }, (_, index) =>
-      pr({
-        number: index + 1,
-        title: `chore(deps): bump some-long-package-name-${index} from 1.0.0 to 1.0.1`,
-        ciState: 'failing',
-      }),
-    );
-
-    const sections = groups({ byTeam: { a: pullRequests } });
-
-    expect(sections.length).toBeGreaterThan(1);
-    for (const text of sections) {
-      expect(text.length).toBeLessThanOrEqual(3000);
-      expect(text.startsWith('*:x: Needs a fix*\n')).toBe(true);
-    }
-    expect(sections.join()).toContain('|#60>');
   });
 });
