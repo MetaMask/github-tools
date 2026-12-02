@@ -51,6 +51,7 @@ async function main(environment: NodeJS.ProcessEnv): Promise<void> {
     fallbackTeam,
     repository,
     guideUrl: environment.GUIDE_URL?.trim(),
+    note: environment.REMINDER_NOTE?.trim(),
   });
   const payloadPath = join(
     environment.RUNNER_TEMP ?? '.',

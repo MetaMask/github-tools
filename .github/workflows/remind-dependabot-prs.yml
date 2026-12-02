@@ -34,6 +34,11 @@ on:
         type: string
         default: ''
         description: 'Link to a guide for handling these PRs, shown in the message. Empty for none'
+      reminder-note:
+        required: false
+        type: string
+        default: ''
+        description: 'Note shown under the counts, as Slack mrkdwn. Empty uses the built in note'
     secrets:
       slack-webhook-url:
         required: true
@@ -70,6 +75,7 @@ jobs:
           fallback-team: ${{ inputs.fallback-team }}
           shared-team-threshold: ${{ inputs.shared-team-threshold }}
           guide-url: ${{ inputs.guide-url }}
+          reminder-note: ${{ inputs.reminder-note }}
 
       - name: Send Slack notification
         if: steps.remind.outputs.has-prs == 'true'

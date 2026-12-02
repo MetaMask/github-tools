@@ -275,5 +275,37 @@ describe('slack-payload', () => {
       expect(group).toContain('@a-team');
       expect(group).toContain('@b-team');
     });
+
+    it('uses the note it is given instead of the built in one', () => {
+      const { blocks } = build(
+        { byTeam: { a: [pr()] } },
+        { note: 'Custom note.' },
+      );
+
+      const note = sectionText(blocks[2]);
+
+      expect(note).toBe('Custom note.');
+    });
+
+    it('keeps the built in note when the given note is blank', () => {
+      const { blocks } = build({ byTeam: { a: [pr()] } }, { note: '  ' });
+
+      const note = sectionText(blocks[2]);
+
+      expect(note).toContain('*Is your team tagged?*');
+    });
+
+    it('tags a shared owner before a custom note and links the guide after it', () => {
+      const { blocks } = build(
+        { byTeam: { a: [pr({ number: 1 }), pr({ number: 2 })] } },
+        { note: 'Custom note.', guideUrl: 'https://example.com/guide' },
+      );
+
+      const note = sectionText(blocks[2]);
+
+      expect(note).toBe(
+        '@a-team Custom note.\n<https://example.com/guide|Read the full guide>',
+      );
+    });
   });
 });
