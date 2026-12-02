@@ -12,12 +12,11 @@ inputs:
     description: 'Comma-separated list of team slugs that own the invoking repository. May be empty.'
     required: false
     default: ''
-  fallback-team:
-    description: 'Team slug used for PRs that cannot be attributed to a team.'
-    required: false
-    default: 'core-platform'
+  maintainer-team:
+    description: 'Team that looks after the PRs no team is requested on, and coordinates the ones many teams share.'
+    required: true
   shared-team-threshold:
-    description: 'A PR requested from more than this many teams is listed under the fallback team.'
+    description: 'A PR requested from more than this many teams is listed under the maintainer team.'
     required: false
     default: '5'
   guide-url:
@@ -54,7 +53,7 @@ runs:
         GH_TOKEN: ${{ inputs.github-token }}
         PLANNING_TOKEN: ${{ inputs.planning-token }}
         OWNER_TEAMS: ${{ inputs.owner-teams }}
-        FALLBACK_TEAM: ${{ inputs.fallback-team }}
+        MAINTAINER_TEAM: ${{ inputs.maintainer-team }}
         SHARED_TEAM_THRESHOLD: ${{ inputs.shared-team-threshold }}
         GUIDE_URL: ${{ inputs.guide-url }}
         REMINDER_NOTE: ${{ inputs.reminder-note }}

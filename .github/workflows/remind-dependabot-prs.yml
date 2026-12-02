@@ -19,16 +19,15 @@ on:
         type: string
         default: ''
         description: 'Comma-separated team slugs that own the calling repository'
-      fallback-team:
-        required: false
+      maintainer-team:
+        required: true
         type: string
-        default: 'core-platform'
-        description: 'Team slug used for PRs that cannot be attributed to a team'
+        description: 'Team that looks after the PRs no team is requested on, and coordinates the ones many teams share'
       shared-team-threshold:
         required: false
         type: number
         default: 5
-        description: 'A PR requested from more than this many teams is listed under the fallback team'
+        description: 'A PR requested from more than this many teams is listed under the maintainer team'
       guide-url:
         required: false
         type: string
@@ -72,7 +71,7 @@ jobs:
           github-token: ${{ github.token }}
           planning-token: ${{ steps.planning-token.outputs.token }}
           owner-teams: ${{ inputs.owner-teams }}
-          fallback-team: ${{ inputs.fallback-team }}
+          maintainer-team: ${{ inputs.maintainer-team }}
           shared-team-threshold: ${{ inputs.shared-team-threshold }}
           guide-url: ${{ inputs.guide-url }}
           reminder-note: ${{ inputs.reminder-note }}
