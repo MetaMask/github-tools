@@ -1,8 +1,8 @@
 import {
   MAX_SECTION_LENGTH,
+  escapeAndTruncate,
   escapeSlack,
   section,
-  truncateText,
 } from '../shared/slack-blocks.mts';
 import type { SlackBlock } from '../shared/slack-blocks.mts';
 import { getSlackHandle, normalizeTeamSlug } from '../shared/topology.mts';
@@ -49,7 +49,7 @@ const context = (text: string): ReminderBlock => ({
 });
 
 const describe = ({ title }: PullRequest): string =>
-  describeUpdate(title) ?? escapeSlack(truncateText(title, MAX_TITLE_LENGTH));
+  describeUpdate(title) ?? escapeAndTruncate(title, MAX_TITLE_LENGTH);
 
 // A section holds at most 3000 characters, so a long group continues in a new
 // section with the heading repeated.
@@ -57,7 +57,7 @@ function packItems(heading: string, items: string[]): ReminderBlock[] {
   const budget = MAX_SECTION_LENGTH - heading.length - 1;
   const chunks: string[][] = [];
   let length = 0;
-  for (const item of items.map((text) => truncateText(text, budget))) {
+  for (const item of items) {
     const chunk = chunks.at(-1);
     if (chunk && length + item.length + 2 <= budget) {
       chunk.push(item);
