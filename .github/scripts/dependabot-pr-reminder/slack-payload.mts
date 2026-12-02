@@ -74,12 +74,12 @@ export function buildSlackPayload(
   reminder: Reminder,
   topology: Topology,
   {
-    fallbackTeam,
+    maintainerTeam,
     repository,
     guideUrl,
     note,
   }: {
-    fallbackTeam: string;
+    maintainerTeam: string;
     repository: string;
     guideUrl?: string | undefined;
     note?: string | undefined;
@@ -116,8 +116,8 @@ export function buildSlackPayload(
       own(pullRequest, team);
     }
   }
-  for (const pullRequest of reminder.fallback.noTeam) {
-    own(pullRequest, fallbackTeam);
+  for (const pullRequest of reminder.maintainer.noTeam) {
+    own(pullRequest, maintainerTeam);
   }
 
   // When every PR belongs to the same teams, tag them once instead of under
@@ -138,7 +138,7 @@ export function buildSlackPayload(
           `${withIcon ? `${CI[pullRequest.ciState].icon} ` : ''}${link(pullRequest)} ${describe(pullRequest)}${sharedTeams ? '' : `\n${tags(teams)}`}`,
       );
 
-  const shared = reminder.fallback.sharedByManyTeams;
+  const shared = reminder.maintainer.sharedByManyTeams;
   const groups = [
     packItems(
       `*${CI.passing.icon} CI passing*`,
@@ -154,7 +154,7 @@ export function buildSlackPayload(
     ),
     shared.length > 0
       ? packItems(
-          `*:busts_in_silhouette: Shared by many teams*\nCoordinated by ${tags([fallbackTeam])}`,
+          `*:busts_in_silhouette: Shared by many teams*\nCoordinated by ${tags([maintainerTeam])}`,
           shared.map(
             (pullRequest) =>
               `${CI[pullRequest.ciState].icon} ${link(pullRequest)} ${describe(pullRequest)} · ${pullRequest.requestedTeams.length} teams`,

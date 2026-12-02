@@ -10,12 +10,12 @@ import { parseOwnerTeams, parseSharedTeamThreshold } from './teams.mts';
 
 async function main(environment: NodeJS.ProcessEnv): Promise<void> {
   const repository = environment.GITHUB_REPOSITORY;
-  const fallbackTeam = environment.FALLBACK_TEAM;
+  const maintainerTeam = environment.MAINTAINER_TEAM;
   const planningToken = environment.PLANNING_TOKEN;
   const outputPath = environment.GITHUB_OUTPUT;
-  if (!repository || !fallbackTeam || !planningToken || !outputPath) {
+  if (!repository || !maintainerTeam || !planningToken || !outputPath) {
     throw new Error(
-      'GITHUB_REPOSITORY, FALLBACK_TEAM, PLANNING_TOKEN and GITHUB_OUTPUT are required',
+      'GITHUB_REPOSITORY, MAINTAINER_TEAM, PLANNING_TOKEN and GITHUB_OUTPUT are required',
     );
   }
 
@@ -48,7 +48,7 @@ async function main(environment: NodeJS.ProcessEnv): Promise<void> {
   }
 
   const payload = buildSlackPayload(reminder, topology, {
-    fallbackTeam,
+    maintainerTeam,
     repository,
     guideUrl: environment.GUIDE_URL?.trim(),
     note: environment.REMINDER_NOTE?.trim(),

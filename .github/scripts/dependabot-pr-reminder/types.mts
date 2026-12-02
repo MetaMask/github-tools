@@ -8,7 +8,7 @@ export type PullRequest = {
 
 export type Reminder = {
   byTeam: Record<string, PullRequest[]>;
-  fallback: {
+  maintainer: {
     sharedByManyTeams: PullRequest[];
     noTeam: PullRequest[];
   };

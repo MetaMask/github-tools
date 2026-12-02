@@ -7,7 +7,7 @@ import type {
 } from '../../dependabot-pr-reminder/types.mts';
 import { pr, sectionText } from './fixtures.mts';
 
-const options = { fallbackTeam: 'platform', repository: 'MetaMask/example' };
+const options = { maintainerTeam: 'platform', repository: 'MetaMask/example' };
 
 const topology = {
   a: { githubHandle: 'MetaMask/a', slackHandle: { team: '@a-team' } },
@@ -25,7 +25,7 @@ function reminder(parts: {
 }): Reminder {
   return {
     byTeam: parts.byTeam ?? {},
-    fallback: {
+    maintainer: {
       sharedByManyTeams: parts.shared ?? [],
       noTeam: parts.noTeam ?? [],
     },
@@ -146,7 +146,7 @@ describe('slack-payload', () => {
       expect(all.match(/\|#2>/gu)).toHaveLength(1);
     });
 
-    it('shows a PR with no team under the fallback team', () => {
+    it('shows a PR with no team under the maintainer team', () => {
       const [text] = groups({
         noTeam: [pr({ number: 5, ciState: 'passing' })],
       });
@@ -156,7 +156,7 @@ describe('slack-payload', () => {
       );
     });
 
-    it('shows shared PRs with their icon and team count, coordinated by the fallback team', () => {
+    it('shows shared PRs with their icon and team count, coordinated by the maintainer team', () => {
       const [text] = groups({
         shared: [
           pr({
