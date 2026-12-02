@@ -17,6 +17,9 @@ export function escapeSlack(text: string): string {
 // goes by code point and escapes each one whole, so a cut can't land inside an
 // entity like `&amp;` or an emoji.
 export function escapeAndTruncate(text: string, maxLength: number): string {
+  if (maxLength <= 0) {
+    return '';
+  }
   const escaped = escapeSlack(text);
   if (escaped.length <= maxLength) {
     return escaped;
