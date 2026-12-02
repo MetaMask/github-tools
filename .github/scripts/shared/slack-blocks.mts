@@ -13,12 +13,23 @@ export function escapeSlack(text: string): string {
     .replace(/>/gu, '&gt;');
 }
 
-// Cut text before escaping or putting it in a link, so a cut can't land inside
-// an entity like `&amp;` or a `<url|label>` link.
-export function truncateText(text: string, maxLength: number): string {
-  return text.length > maxLength
-    ? `${text.slice(0, Math.max(maxLength - 1, 0))}…`
-    : text;
+// Escapes the text and cuts it so the escaped text is at most `maxLength`. It
+// goes by code point and escapes each one whole, so a cut can't land inside an
+// entity like `&amp;` or an emoji.
+export function escapeAndTruncate(text: string, maxLength: number): string {
+  const escaped = escapeSlack(text);
+  if (escaped.length <= maxLength) {
+    return escaped;
+  }
+  let result = '';
+  for (const character of text) {
+    const next = escapeSlack(character);
+    if (result.length + next.length > maxLength - 1) {
+      break;
+    }
+    result += next;
+  }
+  return `${result}…`;
 }
 
 export function section(text: string): SlackBlock {
