@@ -1,10 +1,4 @@
-/**
- * Parses the comma-separated OWNER_TEAMS value.
- *
- * @param value - The raw value.
- * @returns The team list, or undefined when no teams are configured (so that
- * no filtering is applied).
- */
+// Comma separated team slugs, or undefined to keep every team.
 export function parseOwnerTeams(
   value: string | undefined,
 ): string[] | undefined {
@@ -15,13 +9,7 @@ export function parseOwnerTeams(
   return teams.length > 0 ? teams : undefined;
 }
 
-/**
- * Parses the SHARED_TEAM_THRESHOLD value.
- *
- * @param value - The raw value.
- * @returns The threshold, or undefined to use the default.
- * @throws If the value is set but is not a positive whole number.
- */
+// A positive whole number, or undefined to use the default.
 export function parseSharedTeamThreshold(
   value: string | undefined,
 ): number | undefined {

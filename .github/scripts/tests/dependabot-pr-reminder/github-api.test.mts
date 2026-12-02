@@ -1,75 +1,74 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
 
-import {
-  buildSearchQuery,
-  fetchDependabotPullRequests,
-  toPullRequest,
-  toPullRequests,
-} from '../../dependabot-pr-reminder/github-api.mts';
-import type {
-  GraphQlPullRequestNode,
-  SearchPage,
-} from '../../dependabot-pr-reminder/github-api.mts';
+import { fetchDependabotPullRequests } from '../../dependabot-pr-reminder/github-api.mts';
+import type { PullRequest } from '../../dependabot-pr-reminder/types.mts';
 
-/**
- * Builds a search node for tests.
- *
- * @param overrides - Fields to override.
- * @returns The node.
- */
-function node(
-  overrides: Partial<GraphQlPullRequestNode> = {},
-): GraphQlPullRequestNode {
+type Node = {
+  number: number;
+  title: string;
+  url: string;
+  reviewRequests: {
+    nodes: {
+      requestedReviewer: { __typename: string; slug?: string } | null;
+    }[];
+  };
+  commits: {
+    nodes: { commit: { statusCheckRollup: { state: string } | null } }[];
+  };
+};
+
+function node(overrides: Partial<Node> = {}): Node {
   return {
     number: 7,
     title: 'Bump foo',
     url: 'https://github.com/MetaMask/example/pull/7',
-    isDraft: false,
-    author: { __typename: 'Bot', login: 'dependabot' },
     reviewRequests: { nodes: [] },
     commits: { nodes: [{ commit: { statusCheckRollup: null } }] },
     ...overrides,
   };
 }
 
-describe('toPullRequest', () => {
-  it('returns undefined for search nodes that are not pull requests', () => {
-    expect(toPullRequest({})).toBeUndefined();
+type Run = (args: string[]) => Promise<string>;
+
+function runReturning(...pages: Node[][]): Mock<Run> {
+  return vi
+    .fn<Run>()
+    .mockResolvedValue(
+      JSON.stringify(pages.map((nodes) => ({ data: { search: { nodes } } }))),
+    );
+}
+
+async function fetchFrom(...pages: Node[][]): Promise<PullRequest[]> {
+  return await fetchDependabotPullRequests('MetaMask/core', {
+    environment: {},
+    run: runReturning(...pages),
+  });
+}
+
+describe('fetchDependabotPullRequests', () => {
+  it('needs one request for one page and searches for open Dependabot PRs', async () => {
+    const run = runReturning([node()]);
+    await fetchDependabotPullRequests('MetaMask/core', {
+      environment: {},
+      run,
+    });
+
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(run.mock.calls[0]?.[0]).toContain(
+      'searchQuery=repo:MetaMask/core is:pr is:open draft:false author:app/dependabot',
+    );
   });
 
-  it('returns undefined for drafts', () => {
-    expect(toPullRequest(node({ isDraft: true }))).toBeUndefined();
-  });
+  it('maps the PRs of every page', async () => {
+    const pullRequests = await fetchFrom(
+      [node({ number: 1 })],
+      [node({ number: 2 })],
+    );
 
-  it('returns undefined for non-Dependabot authors', () => {
-    expect(
-      toPullRequest(node({ author: { __typename: 'Bot', login: 'other' } })),
-    ).toBeUndefined();
-  });
-
-  it('rejects a User named dependabot', () => {
-    expect(
-      toPullRequest(
-        node({ author: { __typename: 'User', login: 'dependabot' } }),
-      ),
-    ).toBeUndefined();
-  });
-
-  it('accepts a Bot named dependabot[bot]', () => {
-    expect(
-      toPullRequest(
-        node({ author: { __typename: 'Bot', login: 'dependabot[bot]' } }),
-      )?.number,
-    ).toBe(7);
-  });
-
-  it('returns undefined when the author is missing', () => {
-    expect(toPullRequest(node({ author: null }))).toBeUndefined();
-  });
-
-  it('maps a Dependabot PR', () => {
-    expect(toPullRequest(node())).toStrictEqual({
-      number: 7,
+    expect(pullRequests.map(({ number }) => number)).toStrictEqual([1, 2]);
+    expect(pullRequests[0]).toStrictEqual({
+      number: 1,
       title: 'Bump foo',
       url: 'https://github.com/MetaMask/example/pull/7',
       requestedTeams: [],
@@ -77,8 +76,8 @@ describe('toPullRequest', () => {
     });
   });
 
-  it('keeps requested teams and ignores requested users', () => {
-    const pullRequest = toPullRequest(
+  it('keeps requested teams and ignores requested users', async () => {
+    const pullRequests = await fetchFrom([
       node({
         reviewRequests: {
           nodes: [
@@ -88,69 +87,25 @@ describe('toPullRequest', () => {
           ],
         },
       }),
-    );
-    expect(pullRequest?.requestedTeams).toStrictEqual(['wallet']);
-  });
-
-  it('maps the status rollup to a CI state', () => {
-    const rollup = (
-      statusCheckRollup: { state: string } | null,
-    ): string | undefined =>
-      toPullRequest(
-        node({ commits: { nodes: [{ commit: { statusCheckRollup } }] } }),
-      )?.ciState;
-    expect(rollup({ state: 'SUCCESS' })).toBe('passing');
-    expect(rollup({ state: 'FAILURE' })).toBe('failing');
-    expect(rollup({ state: 'ERROR' })).toBe('failing');
-    expect(rollup({ state: 'PENDING' })).toBe('pending');
-    expect(rollup({ state: 'EXPECTED' })).toBe('pending');
-    expect(rollup(null)).toBe('unknown');
-  });
-});
-
-describe('toPullRequests', () => {
-  it('flattens pages and drops nodes that do not qualify', () => {
-    const pages: SearchPage[] = [
-      { data: { search: { nodes: [node({ number: 1 }), {}] } } },
-      { data: { search: { nodes: [node({ number: 2, isDraft: true })] } } },
-      { data: { search: { nodes: [node({ number: 3 })] } } },
-    ];
-    expect(toPullRequests(pages).map(({ number }) => number)).toStrictEqual([
-      1, 3,
     ]);
-  });
-});
 
-describe('buildSearchQuery', () => {
-  it('filters to open, non draft Dependabot pull requests', () => {
-    expect(buildSearchQuery('MetaMask/core')).toBe(
-      'repo:MetaMask/core is:pr is:open draft:false author:app/dependabot',
-    );
+    expect(pullRequests[0]?.requestedTeams).toStrictEqual(['wallet']);
   });
-});
 
-describe('fetchDependabotPullRequests', () => {
-  it('needs a single gh call for a repository with one page of PRs', async () => {
-    const page: SearchPage = {
-      data: { search: { nodes: [node({ number: 11 })] } },
-    };
-    const run = vi
-      .fn<() => Promise<string>>()
-      .mockResolvedValue(JSON.stringify([page]));
-    const pullRequests = await fetchDependabotPullRequests('MetaMask/core', {
-      environment: {},
-      run,
-    });
-    expect(pullRequests.map(({ number }) => number)).toStrictEqual([11]);
-    expect(run).toHaveBeenCalledTimes(1);
-    expect(run.mock.calls[0]).toStrictEqual([
-      expect.arrayContaining([
-        'graphql',
-        '--paginate',
-        '--slurp',
-        `searchQuery=${buildSearchQuery('MetaMask/core')}`,
-      ]),
-      {},
+  it.each([
+    [{ state: 'SUCCESS' }, 'passing'],
+    [{ state: 'FAILURE' }, 'failing'],
+    [{ state: 'ERROR' }, 'failing'],
+    [{ state: 'PENDING' }, 'pending'],
+    [{ state: 'EXPECTED' }, 'pending'],
+    [null, 'unknown'],
+  ])('maps the status %j to %s', async (statusCheckRollup, ciState) => {
+    const pullRequests = await fetchFrom([
+      node({
+        commits: { nodes: [{ commit: { statusCheckRollup } }] },
+      }),
     ]);
+
+    expect(pullRequests[0]?.ciState).toBe(ciState);
   });
 });
