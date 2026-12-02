@@ -37,7 +37,7 @@ const CI: Record<CiState, { icon: string; count: string; legend: string }> = {
 };
 
 const NOTE =
-  ':wave: *Is your team tagged?* Check the changelogs, fix CI if it fails, and get approval from every tagged team before merging. Pushing to a PR yourself is fine, but Dependabot stops updating it after that.';
+  ':wave: *Open Dependabot PRs.* Check the changelogs, fix CI if it fails, and get approval before merging. If a PR lists several teams, each needs to approve it. Pushing to a PR yourself is fine, but Dependabot stops updating it after that.';
 
 const MAX_TITLE_LENGTH = 200;
 
@@ -94,6 +94,8 @@ export function buildSlackPayload(
     return escapeSlack(handle);
   };
 
+  const tags = (teams: string[]): string => teams.map(tag).join(' ');
+
   // Each PR is listed once, with every team it was requested from.
   const owned = new Map<
     number,
@@ -116,13 +118,22 @@ export function buildSlackPayload(
     own(pullRequest, fallbackTeam);
   }
 
+  // When every PR belongs to the same teams, tag them once instead of under
+  // each PR.
+  const sharedTeams =
+    owned.size > 1 &&
+    new Set([...owned.values()].map(({ teams }) => [...teams].sort().join(',')))
+      .size === 1
+      ? [...owned.values()][0]?.teams
+      : undefined;
+
   const link = ({ url, number }: PullRequest): string => `<${url}|#${number}>`;
   const ownedItems = (states: CiState[], withIcon: boolean): string[] =>
     [...owned.values()]
       .filter(({ pullRequest }) => states.includes(pullRequest.ciState))
       .map(
         ({ pullRequest, teams }) =>
-          `${withIcon ? `${CI[pullRequest.ciState].icon} ` : ''}${link(pullRequest)} ${describe(pullRequest)}\n${teams.map(tag).join(' ')}`,
+          `${withIcon ? `${CI[pullRequest.ciState].icon} ` : ''}${link(pullRequest)} ${describe(pullRequest)}${sharedTeams ? '' : `\n${tags(teams)}`}`,
       );
 
   const shared = reminder.fallback.sharedByManyTeams;
@@ -141,7 +152,7 @@ export function buildSlackPayload(
     ),
     shared.length > 0
       ? packItems(
-          `*:busts_in_silhouette: Shared by many teams*\nCoordinated by ${tag(fallbackTeam)}`,
+          `*:busts_in_silhouette: Shared by many teams*\nCoordinated by ${tags([fallbackTeam])}`,
           shared.map(
             (pullRequest) =>
               `${CI[pullRequest.ciState].icon} ${link(pullRequest)} ${describe(pullRequest)} · ${pullRequest.requestedTeams.length} teams`,
@@ -157,6 +168,13 @@ export function buildSlackPayload(
     const total = all.filter(({ ciState }) => ciState === state).length;
     return total > 0 ? [`${CI[state].icon} ${total} ${CI[state].count}`] : [];
   });
+
+  const note = section(
+    [
+      sharedTeams ? `${tags(sharedTeams)} ${NOTE}` : NOTE,
+      ...(guideUrl ? [`<${guideUrl}|Read the full guide>`] : []),
+    ].join('\n'),
+  );
 
   return {
     text: [`Open Dependabot pull requests in ${repository}`, ...mentions].join(
@@ -178,7 +196,7 @@ export function buildSlackPayload(
           ...counts,
         ].join(' · '),
       ),
-      section(guideUrl ? `${NOTE}\n<${guideUrl}|Read the full guide>` : NOTE),
+      note,
       divider,
       ...groups.flatMap((group, index) =>
         index > 0 ? [divider, ...group] : group,

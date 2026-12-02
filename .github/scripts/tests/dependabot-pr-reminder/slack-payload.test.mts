@@ -228,5 +228,52 @@ describe('slack-payload', () => {
       }
       expect(sections.join()).toContain('|#60>');
     });
+
+    it('tags a team that owns every PR once at the top, not under each PR', () => {
+      const { blocks } = build({
+        byTeam: {
+          a: [
+            pr({ number: 1, ciState: 'failing' }),
+            pr({ number: 2, ciState: 'failing' }),
+          ],
+        },
+      });
+
+      const note = sectionText(blocks[2]);
+      const group = sectionText(blocks[4]);
+
+      expect(note.startsWith('@a-team ')).toBe(true);
+      expect(group).not.toContain('@a-team');
+      expect(group).toMatch(/#1>[^\n]*\n\n[^\n]*#2>/u);
+    });
+
+    it('tags several teams once at the top when every PR has the same teams', () => {
+      const { blocks, text } = build({
+        byTeam: {
+          a: [pr({ number: 1 }), pr({ number: 2 })],
+          b: [pr({ number: 1 }), pr({ number: 2 })],
+        },
+      });
+
+      const note = sectionText(blocks[2]);
+      const group = sectionText(blocks[4]);
+
+      expect(note.startsWith('@a-team @b-team ')).toBe(true);
+      expect(group).not.toContain('-team');
+      expect(text).toContain('@a-team @b-team');
+    });
+
+    it('keeps the teams under each PR when the PRs have different teams', () => {
+      const { blocks } = build({
+        byTeam: { a: [pr({ number: 1 })], b: [pr({ number: 2 })] },
+      });
+
+      const note = sectionText(blocks[2]);
+      const group = sectionText(blocks[4]);
+
+      expect(note).not.toContain('@');
+      expect(group).toContain('@a-team');
+      expect(group).toContain('@b-team');
+    });
   });
 });
