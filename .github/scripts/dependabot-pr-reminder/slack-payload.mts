@@ -128,6 +128,10 @@ export function buildSlackPayload(
   const shared = reminder.fallback.sharedByManyTeams;
   const groups = [
     packItems(
+      `*${CI.passing.icon} CI passing*`,
+      ownedItems(['passing'], false),
+    ),
+    packItems(
       `*${CI.failing.icon} Needs a fix*`,
       ownedItems(['failing'], false),
     ),
@@ -144,10 +148,6 @@ export function buildSlackPayload(
           ),
         )
       : [],
-    packItems(
-      `*${CI.passing.icon} CI passing*`,
-      ownedItems(['passing'], false),
-    ),
   ].filter((group) => group.length > 0);
 
   const all = [...owned.values()]
