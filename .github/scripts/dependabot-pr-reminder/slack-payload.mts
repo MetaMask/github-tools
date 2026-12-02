@@ -37,7 +37,7 @@ const CI: Record<CiState, { icon: string; count: string; legend: string }> = {
 };
 
 const NOTE =
-  ':wave: *Open Dependabot PRs.* Check the changelogs, fix CI if it fails, and get approval before merging. If a PR lists several teams, each needs to approve it. Pushing to a PR yourself is fine, but Dependabot stops updating it after that.';
+  ':wave: *Is your team tagged?* Check the changelogs, fix CI if it fails, and get approval from every tagged team before merging. Pushing to a PR yourself is fine, but Dependabot stops updating it after that.';
 
 const MAX_TITLE_LENGTH = 200;
 
@@ -77,10 +77,12 @@ export function buildSlackPayload(
     fallbackTeam,
     repository,
     guideUrl,
+    note,
   }: {
     fallbackTeam: string;
     repository: string;
     guideUrl?: string | undefined;
+    note?: string | undefined;
   },
 ): { text: string; blocks: ReminderBlock[] } {
   // A handle in the text becomes a Slack mention. Teams without one stay plain.
@@ -169,9 +171,10 @@ export function buildSlackPayload(
     return total > 0 ? [`${CI[state].icon} ${total} ${CI[state].count}`] : [];
   });
 
-  const note = section(
+  const noteText = note?.trim() ? note : NOTE;
+  const noteSection = section(
     [
-      sharedTeams ? `${tags(sharedTeams)} ${NOTE}` : NOTE,
+      sharedTeams ? `${tags(sharedTeams)} ${noteText}` : noteText,
       ...(guideUrl ? [`<${guideUrl}|Read the full guide>`] : []),
     ].join('\n'),
   );
@@ -196,7 +199,7 @@ export function buildSlackPayload(
           ...counts,
         ].join(' · '),
       ),
-      note,
+      noteSection,
       divider,
       ...groups.flatMap((group, index) =>
         index > 0 ? [divider, ...group] : group,

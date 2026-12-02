@@ -24,6 +24,10 @@ inputs:
     description: 'Link to a guide for handling these PRs, shown in the message. Empty for none.'
     required: false
     default: ''
+  reminder-note:
+    description: 'Note shown under the counts, as Slack mrkdwn. Empty uses the built in note.'
+    required: false
+    default: ''
 
 outputs:
   has-prs:
@@ -53,6 +57,7 @@ runs:
         FALLBACK_TEAM: ${{ inputs.fallback-team }}
         SHARED_TEAM_THRESHOLD: ${{ inputs.shared-team-threshold }}
         GUIDE_URL: ${{ inputs.guide-url }}
+        REMINDER_NOTE: ${{ inputs.reminder-note }}
       run: |
         set -euo pipefail
         node "$GITHUB_ACTION_PATH/../../scripts/dependabot-pr-reminder/cli.mts"
