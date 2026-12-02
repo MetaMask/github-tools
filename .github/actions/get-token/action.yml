@@ -9,7 +9,7 @@ inputs:
     description: 'The permissions to request for the access token, in the format of "scope: permission", separated by newlines.'
     required: true
   target-repository:
-    description: 'The repository (or comma/newline-separated repositories) to target for the access token. Defaults to the current repository.'
+    description: 'The repositories to target for the access token, separated by commas or newlines. Defaults to the current repository.'
     required: false
     default: '${{ github.repository }}'
 
