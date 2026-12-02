@@ -95,7 +95,7 @@ describe('buildSlackPayload', () => {
     );
   });
 
-  it('groups PRs by CI state, with the shared ones before the passing ones', () => {
+  it('groups PRs by CI state, with the shared ones last', () => {
     const headings = groups({
       byTeam: {
         a: [
@@ -108,13 +108,13 @@ describe('buildSlackPayload', () => {
     }).map((text) => text.split('\n')[0]);
 
     expect(headings).toStrictEqual([
+      '*:white_check_mark: CI passing*',
+      '---',
       '*:x: Needs a fix*',
       '---',
       '*:hourglass_flowing_sand: In progress*',
       '---',
       '*:busts_in_silhouette: Shared by many teams*',
-      '---',
-      '*:white_check_mark: CI passing*',
     ]);
   });
 
