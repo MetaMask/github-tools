@@ -31,6 +31,18 @@ describe('escapeAndTruncate', () => {
     expect(result).toBe('&amp;…');
   });
 
+  it.each([0, -3])(
+    'returns nothing when there is no room, for a limit of %i',
+    (maxLength) => {
+      expect(escapeAndTruncate('x', maxLength)).toBe('');
+      expect(escapeAndTruncate('&', maxLength)).toBe('');
+    },
+  );
+
+  it('fits the ellipsis alone in a limit of 1', () => {
+    expect(escapeAndTruncate('xyz', 1)).toBe('…');
+  });
+
   it('never cuts an emoji in half', () => {
     expect(escapeAndTruncate('a😀bc', 3)).toBe('a…');
     expect(escapeAndTruncate('a😀bc', 4)).toBe('a😀…');
