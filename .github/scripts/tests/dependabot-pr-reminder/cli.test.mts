@@ -40,22 +40,28 @@ describe('cli entry point', () => {
   }
 
   it('runs when started by its plain path', async () => {
-    expect(await runWithoutSettings(SCRIPT)).toContain('are required');
+    const output = await runWithoutSettings(SCRIPT);
+
+    expect(output).toContain('are required');
   });
 
   it('runs when started through a path with .. segments', async () => {
     // Built as a string, since `path.join` would remove the `..` segments.
     const dotted = `${dirname(SCRIPT)}/../dependabot-pr-reminder/cli.mts`;
+
+    const output = await runWithoutSettings(dotted);
+
     expect(dotted).toContain('/../');
-    expect(await runWithoutSettings(dotted)).toContain('are required');
+    expect(output).toContain('are required');
   });
 
   it('runs when started through a symlinked directory', async () => {
     directory = await mkdtemp(join(tmpdir(), 'reminder-cli-'));
     const link = join(directory, 'scripts');
     await symlink(resolve(SCRIPT, '..'), link);
-    expect(await runWithoutSettings(join(link, 'cli.mts'))).toContain(
-      'are required',
-    );
+
+    const output = await runWithoutSettings(join(link, 'cli.mts'));
+
+    expect(output).toContain('are required');
   });
 });
