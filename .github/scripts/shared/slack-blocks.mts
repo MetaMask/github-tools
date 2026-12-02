@@ -3,9 +3,8 @@ export type SlackBlock = {
   text: { type: string; text: string };
 };
 
-// Slack rejects section text over 3000 characters and messages over 50 blocks.
+// Slack rejects section text over 3000 characters, so stay under it.
 export const MAX_SECTION_LENGTH = 2800;
-export const MAX_BLOCKS = 50;
 
 export function escapeSlack(text: string): string {
   return text
