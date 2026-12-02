@@ -10,7 +10,7 @@ import type { Topology } from '../shared/topology.mts';
 import { describeUpdate } from './dependabot-title.mts';
 import type { PullRequest, Reminder } from './types.mts';
 
-export type ReminderBlock =
+type ReminderBlock =
   | SlackBlock
   | {
       type: 'header';
