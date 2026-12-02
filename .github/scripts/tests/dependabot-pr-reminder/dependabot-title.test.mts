@@ -24,13 +24,17 @@ describe('describeUpdate', () => {
     ['Bump the tools group in /app with 1 update', '`tools` group, 1 update'],
     ['bump a&b from 1<2 to 3>4', '`a&amp;b` 1&lt;2 → 3&gt;4'],
   ])('reads %s', (title, expected) => {
-    expect(describeUpdate(title)).toBe(expected);
+    const description = describeUpdate(title);
+
+    expect(description).toBe(expected);
   });
 
   it.each(['Bump a and b', 'Something else entirely'])(
     'does not read %s',
     (title) => {
-      expect(describeUpdate(title)).toBeUndefined();
+      const description = describeUpdate(title);
+
+      expect(description).toBeUndefined();
     },
   );
 });
