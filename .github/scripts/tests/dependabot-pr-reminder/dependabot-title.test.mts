@@ -14,6 +14,10 @@ describe('describeUpdate', () => {
     ],
     ['Bump foo from 1.0.0 to 1.1.0 in /packages/a', '`foo` 1.0.0 → 1.1.0'],
     [
+      'chore(deps): bump tar from 7.5.24 to 8.0.5 in /packages/foundryup in the npm_and_yarn group across 1 directory',
+      '`tar` 7.5.24 → 8.0.5',
+    ],
+    [
       'chore(deps): bump the external-non-major group across 1 directory with 7 updates',
       '`external-non-major` group, 7 updates',
     ],

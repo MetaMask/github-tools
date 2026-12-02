@@ -5,7 +5,7 @@ import { escapeSlack } from '../shared/slack-blocks.mts';
 // scope is captured to tell `deps-dev` from `deps`.
 const PREFIX = String.raw`(?:[a-z]+(?:\(([^)]*)\))?!?:\s*)?`;
 const PACKAGE = new RegExp(
-  `^${PREFIX}bump\\s+(\\S+)\\s+from\\s+(\\S+)\\s+to\\s+(\\S+?)(?:\\s+in\\s+\\S+)?$`,
+  `^${PREFIX}bump\\s+(\\S+)\\s+from\\s+(\\S+)\\s+to\\s+(\\S+?)(?:\\s+in\\s.*)?$`,
   'iu',
 );
 const GROUP = new RegExp(
