@@ -45,6 +45,16 @@ runs:
       with:
         node-version: '24'
 
+    # Corepack resolves Yarn from the working directory, so install from the
+    # github-tools root to use its own pinned Yarn and lockfile.
+    - name: Install github-tools dependencies
+      shell: bash
+      working-directory: ${{ github.action_path }}/../../..
+      run: |
+        set -euo pipefail
+        corepack enable
+        corepack yarn install --immutable
+
     - name: Build Dependabot PR reminder
       id: reminder
       shell: bash

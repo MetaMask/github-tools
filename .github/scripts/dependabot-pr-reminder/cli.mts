@@ -1,6 +1,7 @@
 import { appendFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { createOctokit } from '../shared/octokit.mts';
 import { fetchTopology } from '../shared/topology.mts';
 import type { Topology } from '../shared/topology.mts';
 import { classifyPullRequests } from './classify.mts';
@@ -11,17 +12,25 @@ import { parseOwnerTeams, parseSharedTeamThreshold } from './teams.mts';
 async function main(environment: NodeJS.ProcessEnv): Promise<void> {
   const repository = environment.GITHUB_REPOSITORY;
   const maintainerTeam = environment.MAINTAINER_TEAM;
+  const githubToken = environment.GH_TOKEN;
   const planningToken = environment.PLANNING_TOKEN;
   const outputPath = environment.GITHUB_OUTPUT;
-  if (!repository || !maintainerTeam || !planningToken || !outputPath) {
+  if (
+    !repository ||
+    !maintainerTeam ||
+    !githubToken ||
+    !planningToken ||
+    !outputPath
+  ) {
     throw new Error(
-      'GITHUB_REPOSITORY, MAINTAINER_TEAM, PLANNING_TOKEN and GITHUB_OUTPUT are required',
+      'GITHUB_REPOSITORY, MAINTAINER_TEAM, GH_TOKEN, PLANNING_TOKEN and GITHUB_OUTPUT are required',
     );
   }
 
-  const pullRequests = await fetchDependabotPullRequests(repository, {
-    environment,
-  });
+  const pullRequests = await fetchDependabotPullRequests(
+    createOctokit(githubToken),
+    repository,
+  );
   if (pullRequests.length === 0) {
     console.log('No open Dependabot pull requests to report.');
     await appendFile(outputPath, 'has-prs=false\n');
@@ -37,10 +46,7 @@ async function main(environment: NodeJS.ProcessEnv): Promise<void> {
   // Tags are optional, so the message still goes out without them.
   let topology: Topology = {};
   try {
-    topology = await fetchTopology({
-      environment,
-      token: planningToken,
-    });
+    topology = await fetchTopology(createOctokit(planningToken));
   } catch (error) {
     console.log(
       `::warning::Could not read topology.json, posting without Slack tags: ${String(error)}`,
