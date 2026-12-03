@@ -5,9 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 const execFileAsync = promisify(execFile);
 
-const SCRIPT = fileURLToPath(
-  new URL('../../dependabot-pr-reminder/cli.mts', import.meta.url),
-);
+const SCRIPT = fileURLToPath(new URL('./cli.mts', import.meta.url));
 
 describe('cli', () => {
   it('stops with a message when the required settings are missing', async () => {

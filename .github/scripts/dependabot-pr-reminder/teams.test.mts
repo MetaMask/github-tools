@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  parseOwnerTeams,
-  parseSharedTeamThreshold,
-} from '../../dependabot-pr-reminder/teams.mts';
+import { parseOwnerTeams, parseSharedTeamThreshold } from './teams.mts';
 
 describe('teams', () => {
   describe('parseOwnerTeams', () => {

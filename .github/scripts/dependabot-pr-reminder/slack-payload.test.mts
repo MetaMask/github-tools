@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildSlackPayload } from '../../dependabot-pr-reminder/slack-payload.mts';
-import type {
-  PullRequest,
-  PullRequests,
-} from '../../dependabot-pr-reminder/types.mts';
 import { pr, sectionText } from './fixtures.mts';
+import { buildSlackPayload } from './slack-payload.mts';
+import type { PullRequest, PullRequests } from './types.mts';
 
 const options = { maintainerTeam: 'platform', repository: 'MetaMask/example' };
 
