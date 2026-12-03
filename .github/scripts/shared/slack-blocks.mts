@@ -1,6 +1,14 @@
+/** A Slack Block Kit block with a text object. */
 export type SlackBlock = {
+  /** The block type, such as `section`. */
   type: string;
-  text: { type: string; text: string };
+  /** The text shown in the block. */
+  text: {
+    /** The text format, such as `mrkdwn`. */
+    type: string;
+    /** The text itself. */
+    text: string;
+  };
 };
 
 /** Slack rejects section text over 3000 characters, so stay under it. */
