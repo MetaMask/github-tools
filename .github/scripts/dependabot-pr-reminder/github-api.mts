@@ -5,18 +5,41 @@ import type { PullRequest } from './types.mts';
 /** The part of the GraphQL search response the reminder reads. */
 type SearchResult = {
   search: {
-    pageInfo: { hasNextPage: boolean; endCursor: string | null };
+    /** Tells whether another page follows and where it starts. */
+    pageInfo: {
+      /** Whether more results remain after this page. */
+      hasNextPage: boolean;
+      /** The cursor to pass to get the next page. */
+      endCursor: string | null;
+    };
+    /** The matching pull requests. */
     nodes: {
+      /** The pull request number. */
       number: number;
+      /** The pull request title. */
       title: string;
+      /** The link to the pull request. */
       url: string;
+      /** The reviewers still requested. */
       reviewRequests: {
         nodes: {
-          requestedReviewer: { __typename: string; slug?: string } | null;
+          /** The requested user or team, `null` when it can't be read. */
+          requestedReviewer: {
+            /** The kind of reviewer, such as `Team` or `User`. */
+            __typename: string;
+            /** The team slug, only set for a team. */
+            slug?: string;
+          } | null;
         }[];
       };
+      /** The latest commit, which holds the checks state. */
       commits: {
-        nodes: { commit: { statusCheckRollup: { state: string } | null } }[];
+        nodes: {
+          commit: {
+            /** The combined state of the checks, `null` when there are none. */
+            statusCheckRollup: { state: string } | null;
+          };
+        }[];
       };
     }[];
   };

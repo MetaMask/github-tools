@@ -15,9 +15,14 @@ type ReminderBlock =
   | SlackBlock
   | {
       type: 'header';
+      /** The heading text. */
       text: { type: 'plain_text'; text: string; emoji: true };
     }
-  | { type: 'context'; elements: { type: 'mrkdwn'; text: string }[] }
+  | {
+      type: 'context';
+      /** The small text shown in the block. */
+      elements: { type: 'mrkdwn'; text: string }[];
+    }
   | { type: 'divider' };
 
 const CI: Record<
