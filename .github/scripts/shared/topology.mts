@@ -1,14 +1,15 @@
 import type { Octokit } from 'octokit';
 
-/** A team's entry in `topology.json`. */
+/**
+ * A team's entry in `topology.json`.
+ *
+ * @property githubHandle - The team's GitHub handle, such as `@MetaMask/core-platform`.
+ * @property slackHandle - The team's Slack handles.
+ * @property slackHandle.team - The team's Slack user group handle, such as `@core-platform-team`.
+ */
 type TopologyTeam = {
-  /** The team's GitHub handle, such as `@MetaMask/core-platform`. */
   githubHandle?: string;
-  /** The team's Slack handles. */
-  slackHandle?: {
-    /** The team's Slack user group handle, such as `@core-platform-team`. */
-    team?: string;
-  };
+  slackHandle?: { team?: string };
 };
 
 /** `topology.json` from MetaMask-planning, keyed by team. */
