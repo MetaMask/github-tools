@@ -51,8 +51,14 @@ const context = (text: string): ReminderBlock => ({
 const describe = ({ title }: PullRequest): string =>
   describeUpdate(title) ?? escapeAndTruncate(title, MAX_TITLE_LENGTH);
 
-// A section holds at most 3000 characters, so a long group continues in a new
-// section with the heading repeated.
+/**
+ * Packs items into sections. A section holds at most 3000 characters, so a long
+ * group continues in a new section with the heading repeated.
+ *
+ * @param heading - The group heading.
+ * @param items - The group items.
+ * @returns One or more sections.
+ */
 function packItems(heading: string, items: string[]): ReminderBlock[] {
   const budget = MAX_SECTION_LENGTH - heading.length - 1;
   const chunks: string[][] = [];

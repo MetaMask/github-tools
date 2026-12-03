@@ -1,4 +1,9 @@
-// Comma separated team slugs, or undefined to keep every team.
+/**
+ * Parses comma separated team slugs.
+ *
+ * @param value - The raw input.
+ * @returns The team slugs, or `undefined` to keep every team.
+ */
 export function parseOwnerTeams(
   value: string | undefined,
 ): string[] | undefined {
@@ -9,7 +14,13 @@ export function parseOwnerTeams(
   return teams.length > 0 ? teams : undefined;
 }
 
-// A positive whole number, or undefined to use the default.
+/**
+ * Parses the shared team threshold.
+ *
+ * @param value - The raw input.
+ * @returns A positive whole number, or `undefined` to use the default.
+ * @throws If the value is not a positive whole number.
+ */
 export function parseSharedTeamThreshold(
   value: string | undefined,
 ): number | undefined {

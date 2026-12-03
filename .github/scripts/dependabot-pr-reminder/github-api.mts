@@ -21,7 +21,7 @@ type SearchResult = {
   };
 };
 
-// One query returns everything needed, so a run costs one request per 100 PRs.
+/** One query returns everything needed, so a run costs one request per 100 PRs. */
 const QUERY = `
 query($searchQuery: String!, $endCursor: String) {
   search(query: $searchQuery, type: ISSUE, first: 100, after: $endCursor) {
