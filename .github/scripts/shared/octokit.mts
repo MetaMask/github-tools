@@ -1,4 +1,20 @@
-import { Octokit } from 'octokit';
+import type { getOctokit } from '@actions/github';
+import { GitHub, getOctokitOptions } from '@actions/github/lib/utils';
+import { paginateGraphQL } from '@octokit/plugin-paginate-graphql';
+import type { paginateGraphQLInterface } from '@octokit/plugin-paginate-graphql';
+import { retry } from '@octokit/plugin-retry';
+
+type OctokitPlugin = Parameters<typeof getOctokit>[2];
+
+// The plugins' types come from the root @octokit/core, which is not the one
+// @actions/github uses, so they are cast to its plugin type.
+const RetryingOctokit = GitHub.plugin(
+  retry as unknown as OctokitPlugin,
+  paginateGraphQL as unknown as OctokitPlugin,
+);
+
+/** An Octokit client that retries failed requests and paginates GraphQL. */
+export type Octokit = InstanceType<typeof GitHub> & paginateGraphQLInterface;
 
 /**
  * Creates an Octokit client. It retries every method, writes included, so pass
@@ -10,7 +26,7 @@ import { Octokit } from 'octokit';
  */
 export function createOctokit(
   token: string,
-  options: ConstructorParameters<typeof Octokit>[0] = {},
+  options: Parameters<typeof getOctokitOptions>[1] = {},
 ): Octokit {
-  return new Octokit({ auth: token, ...options });
+  return new RetryingOctokit(getOctokitOptions(token, options)) as Octokit;
 }

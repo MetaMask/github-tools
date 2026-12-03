@@ -1,4 +1,4 @@
-import type { Octokit } from 'octokit';
+import type { Octokit } from './octokit.mts';
 
 /**
  * A team's entry in `topology.json`.
