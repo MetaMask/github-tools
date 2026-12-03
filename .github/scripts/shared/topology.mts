@@ -1,5 +1,6 @@
-import { ghApi } from './github-cli.mts';
-import type { GhOptions } from './github-cli.mts';
+import type { Octokit } from '@octokit/rest';
+
+import { retryTransient } from './octokit.mts';
 
 /** `topology.json` from MetaMask-planning, keyed by team. */
 export type Topology = Record<
@@ -16,16 +17,20 @@ export function normalizeTeamSlug(team: string): string {
     .replace(/^metamask\//u, '');
 }
 
-export async function fetchTopology(gh: GhOptions): Promise<Topology> {
-  const output = await ghApi(
-    [
-      '-H',
-      'Accept: application/vnd.github.raw',
-      'repos/MetaMask/MetaMask-planning/contents/topology.json',
-    ],
-    { ...gh, retry: true },
+export async function fetchTopology(octokit: Octokit): Promise<Topology> {
+  const { data } = await retryTransient(
+    async () =>
+      await octokit.rest.repos.getContent({
+        owner: 'MetaMask',
+        repo: 'MetaMask-planning',
+        path: 'topology.json',
+        mediaType: { format: 'raw' },
+      }),
   );
-  const topology: unknown = JSON.parse(output);
+  if (typeof data !== 'string') {
+    throw new Error('topology.json was not returned as raw text');
+  }
+  const topology: unknown = JSON.parse(data);
   if (
     typeof topology !== 'object' ||
     topology === null ||

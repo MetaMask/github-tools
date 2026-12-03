@@ -1,3 +1,4 @@
+import type { Octokit } from '@octokit/rest';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -6,8 +7,6 @@ import {
   normalizeTeamSlug,
 } from '../shared/topology.mts';
 import type { Topology } from '../shared/topology.mts';
-
-const sleep = async (): Promise<void> => undefined;
 
 const topology: Topology = {
   bad: null,
@@ -29,34 +28,45 @@ describe('topology', () => {
   });
 
   describe('fetchTopology', () => {
-    it('reads topology.json with one request', async () => {
-      const run = vi
-        .fn<() => Promise<string>>()
-        .mockResolvedValue(JSON.stringify(topology));
+    function octokitReturning(data: string): {
+      octokit: Octokit;
+      getContent: ReturnType<typeof vi.fn>;
+    } {
+      const getContent = vi.fn().mockResolvedValue({ data });
+      const octokit = { rest: { repos: { getContent } } } as unknown as Octokit;
+      return { octokit, getContent };
+    }
 
-      const result = await fetchTopology({
-        environment: {},
-        token: 't',
-        run,
-        sleep,
-      });
+    it('reads topology.json with one request', async () => {
+      const { octokit, getContent } = octokitReturning(
+        JSON.stringify(topology),
+      );
+
+      const result = await fetchTopology(octokit);
 
       expect(result).toStrictEqual(topology);
-      expect(run).toHaveBeenCalledTimes(1);
-      expect(run).toHaveBeenCalledWith(
-        [
-          '-H',
-          'Accept: application/vnd.github.raw',
-          'repos/MetaMask/MetaMask-planning/contents/topology.json',
-        ],
-        { GH_TOKEN: 't' },
-      );
+      expect(getContent).toHaveBeenCalledTimes(1);
+      expect(getContent).toHaveBeenCalledWith({
+        owner: 'MetaMask',
+        repo: 'MetaMask-planning',
+        path: 'topology.json',
+        mediaType: { format: 'raw' },
+      });
+    });
+
+    it('rejects a response that is not raw text', async () => {
+      const getContent = vi.fn().mockResolvedValue({ data: [] });
+      const octokit = { rest: { repos: { getContent } } } as unknown as Octokit;
+
+      const result = fetchTopology(octokit);
+
+      await expect(result).rejects.toThrow('not returned as raw text');
     });
 
     it('rejects a response that is not a JSON object', async () => {
-      const run = vi.fn<() => Promise<string>>().mockResolvedValue('[]');
+      const { octokit } = octokitReturning('[]');
 
-      const result = fetchTopology({ environment: {}, run, sleep });
+      const result = fetchTopology(octokit);
 
       await expect(result).rejects.toThrow('not a JSON object');
     });
