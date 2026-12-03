@@ -39,6 +39,7 @@
     "execa": "^9.5.2",
     "googleapis": "144.0.0",
     "luxon": "^3.3.0",
+    "octokit": "5.0.5",
     "ora": "^5.4.1",
     "prettier": "^3.6.2",
     "semver": "^7.7.2",
