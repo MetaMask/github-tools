@@ -6,7 +6,12 @@ export type Topology = Record<
   { githubHandle?: string; slackHandle?: { team?: string } } | null
 >;
 
-// Turns `@MetaMask/Core-Platform` into `core-platform`.
+/**
+ * Turns `@MetaMask/Core-Platform` into `core-platform`.
+ *
+ * @param team - The team handle or slug.
+ * @returns The lowercase slug without the `@` or the `metamask/` prefix.
+ */
 export function normalizeTeamSlug(team: string): string {
   return team
     .trim()
@@ -36,7 +41,13 @@ export async function fetchTopology(octokit: Octokit): Promise<Topology> {
   return topology as Topology;
 }
 
-// The team's Slack user group handle, such as `@core-platform-team`.
+/**
+ * Finds the team's Slack user group handle, such as `@core-platform-team`.
+ *
+ * @param topology - The parsed `topology.json`.
+ * @param slug - The team handle or slug to look up.
+ * @returns The Slack handle, or `undefined` when the team has none.
+ */
 export function getSlackHandle(
   topology: Topology,
   slug: string,
