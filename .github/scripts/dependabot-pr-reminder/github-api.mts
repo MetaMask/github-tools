@@ -2,6 +2,7 @@ import type { Octokit } from 'octokit';
 
 import type { PullRequest } from './types.mts';
 
+/** The part of the GraphQL search response the reminder reads. */
 type SearchResult = {
   search: {
     pageInfo: { hasNextPage: boolean; endCursor: string | null };
@@ -40,14 +41,21 @@ query($searchQuery: String!, $endCursor: String) {
   }
 }`;
 
-const CI_STATES: Record<string, PullRequest['ciState']> = {
+const CI_STATES = {
   SUCCESS: 'passing',
   FAILURE: 'failing',
   ERROR: 'failing',
   PENDING: 'pending',
   EXPECTED: 'pending',
-};
+} as const satisfies Record<string, PullRequest['ciState']>;
 
+/**
+ * Fetches the open, non draft Dependabot PRs of a repository.
+ *
+ * @param octokit - The Octokit client.
+ * @param repository - The repository as `owner/name`.
+ * @returns The PRs with their requested teams and CI state.
+ */
 export async function fetchDependabotPullRequests(
   octokit: Octokit,
   repository: string,
@@ -70,18 +78,19 @@ export async function fetchDependabotPullRequests(
     nodes.push(...page.nodes);
   }
 
-  return nodes.map((node) => ({
-    number: node.number,
-    title: node.title,
-    url: node.url,
-    requestedTeams: node.reviewRequests.nodes.flatMap(
-      ({ requestedReviewer }) =>
-        requestedReviewer?.__typename === 'Team' && requestedReviewer.slug
-          ? [requestedReviewer.slug]
-          : [],
-    ),
-    ciState:
-      CI_STATES[node.commits.nodes[0]?.commit.statusCheckRollup?.state ?? ''] ??
-      'unknown',
-  }));
+  return nodes.map((node) => {
+    const rollupState = node.commits.nodes[0]?.commit.statusCheckRollup?.state;
+    return {
+      number: node.number,
+      title: node.title,
+      url: node.url,
+      requestedTeams: node.reviewRequests.nodes.flatMap(
+        ({ requestedReviewer }) =>
+          requestedReviewer?.__typename === 'Team' && requestedReviewer.slug
+            ? [requestedReviewer.slug]
+            : [],
+      ),
+      ciState: CI_STATES[rollupState as keyof typeof CI_STATES] ?? 'unknown',
+    };
+  });
 }
