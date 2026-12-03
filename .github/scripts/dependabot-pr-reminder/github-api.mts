@@ -2,44 +2,34 @@ import type { Octokit } from 'octokit';
 
 import type { PullRequest } from './types.mts';
 
-/** The part of the GraphQL search response the reminder reads. */
+/**
+ * The part of the GraphQL search response the reminder reads.
+ *
+ * @property search - The search result.
+ * @property search.pageInfo - Tells whether another page follows and where it starts.
+ * @property search.pageInfo.hasNextPage - Whether more results remain after this page.
+ * @property search.pageInfo.endCursor - The cursor to pass to get the next page.
+ * @property search.nodes - The matching pull requests.
+ * @property search.nodes.number - The pull request number.
+ * @property search.nodes.title - The pull request title.
+ * @property search.nodes.url - The link to the pull request.
+ * @property search.nodes.reviewRequests - The reviewers still requested.
+ * @property search.nodes.commits - The latest commit, which holds the checks state.
+ */
 type SearchResult = {
   search: {
-    /** Tells whether another page follows and where it starts. */
-    pageInfo: {
-      /** Whether more results remain after this page. */
-      hasNextPage: boolean;
-      /** The cursor to pass to get the next page. */
-      endCursor: string | null;
-    };
-    /** The matching pull requests. */
+    pageInfo: { hasNextPage: boolean; endCursor: string | null };
     nodes: {
-      /** The pull request number. */
       number: number;
-      /** The pull request title. */
       title: string;
-      /** The link to the pull request. */
       url: string;
-      /** The reviewers still requested. */
       reviewRequests: {
         nodes: {
-          /** The requested user or team, `null` when it can't be read. */
-          requestedReviewer: {
-            /** The kind of reviewer, such as `Team` or `User`. */
-            __typename: string;
-            /** The team slug, only set for a team. */
-            slug?: string;
-          } | null;
+          requestedReviewer: { __typename: string; slug?: string } | null;
         }[];
       };
-      /** The latest commit, which holds the checks state. */
       commits: {
-        nodes: {
-          commit: {
-            /** The combined state of the checks, `null` when there are none. */
-            statusCheckRollup: { state: string } | null;
-          };
-        }[];
+        nodes: { commit: { statusCheckRollup: { state: string } | null } }[];
       };
     }[];
   };
