@@ -62,10 +62,10 @@
       "count": 8
     },
     "typescript/no-unsafe-call": {
-      "count": 11
+      "count": 3
     },
     "typescript/no-unsafe-member-access": {
-      "count": 17
+      "count": 9
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 6

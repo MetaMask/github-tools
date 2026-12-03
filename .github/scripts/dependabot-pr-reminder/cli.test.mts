@@ -14,7 +14,7 @@ describe('cli', () => {
     });
 
     await expect(run).rejects.toMatchObject({
-      stderr: expect.stringContaining('are required'),
+      stdout: expect.stringContaining('are required'),
     });
   });
 });

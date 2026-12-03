@@ -27,6 +27,7 @@
     "update-release-sheet": "node .github/scripts/update-release-sheet.mjs"
   },
   "dependencies": {
+    "@actions/core": "3.0.1",
     "@actions/github": "9.1.1",
     "@metamask/auto-changelog": "^7.0.1",
     "@metamask/utils": "^7.1.0",
