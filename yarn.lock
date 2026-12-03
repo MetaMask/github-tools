@@ -299,6 +299,7 @@ __metadata:
     "@metamask/oxlint-config-vitest": "npm:^0.2.0"
     "@metamask/utils": "npm:^7.1.0"
     "@octokit/graphql": "npm:^7.0.1"
+    "@octokit/plugin-retry": "npm:^4.1.6"
     "@octokit/request": "npm:^8.1.1"
     "@octokit/rest": "npm:^19.0.13"
     "@slack/web-api": "npm:^6.0.0"
@@ -656,6 +657,18 @@ __metadata:
   peerDependencies:
     "@octokit/core": ">=3"
   checksum: 10/59fb4e786ab85a5f3ad701e1b193dd3113833cfd1f2657cb06864e45b80a53a1f9ba6c3c66a855c4bf2593c539299fdfe51db639e3a87dc16ffa7602fe9bb999
+  languageName: node
+  linkType: hard
+
+"@octokit/plugin-retry@npm:^4.1.6":
+  version: 4.1.6
+  resolution: "@octokit/plugin-retry@npm:4.1.6"
+  dependencies:
+    "@octokit/types": "npm:^9.0.0"
+    bottleneck: "npm:^2.15.3"
+  peerDependencies:
+    "@octokit/core": ">=3"
+  checksum: 10/9b01f71d93291f335467411d80584c461fc6736cd1d5a9c3b269bf182794f4d1e4c062a0e9ba11d93767b03e3218a9edb81a2e55d448027a5002fab33a96c27d
   languageName: node
   linkType: hard
 
@@ -2113,6 +2126,13 @@ __metadata:
   version: 3.7.2
   resolution: "bluebird@npm:3.7.2"
   checksum: 10/007c7bad22c5d799c8dd49c85b47d012a1fe3045be57447721e6afbd1d5be43237af1db62e26cb9b0d9ba812d2e4ca3bac82f6d7e016b6b88de06ee25ceb96e7
+  languageName: node
+  linkType: hard
+
+"bottleneck@npm:^2.15.3":
+  version: 2.19.5
+  resolution: "bottleneck@npm:2.19.5"
+  checksum: 10/ffb982185236fc42b135f88eb3cfc8b87c4307fb9c3e3658e843ed673ad1c77780b65a01ab532f9857fa0f75ad4d6c1857985b21c9b2bd7eac8ef3c378d7ebf6
   languageName: node
   linkType: hard
 

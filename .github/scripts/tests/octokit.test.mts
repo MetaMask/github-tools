@@ -1,65 +1,68 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
 
-import { retryTransient } from '../shared/octokit.mts';
+import { createOctokit } from '../shared/octokit.mts';
 
-const sleep = async (): Promise<void> => undefined;
+type Fetch = () => Promise<Response>;
 
-function failure(status: number | undefined, message = 'failed'): Error {
-  return Object.assign(new Error(message), { status });
+// Answers with each status in turn, then keeps answering with the last one.
+function fetchRespondingWith(...statuses: number[]): Mock<Fetch> {
+  const respond = vi.fn<Fetch>();
+  statuses.forEach((status) => {
+    respond.mockResolvedValueOnce(
+      new Response(JSON.stringify({ message: 'reply' }), {
+        status,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+  });
+  return respond;
 }
 
 describe('octokit', () => {
-  describe('retryTransient', () => {
-    it.each([429, 500, 502, 503])(
-      'retries a status %i error',
-      async (status) => {
-        const request = vi
-          .fn<() => Promise<string>>()
-          .mockRejectedValueOnce(failure(status))
-          .mockResolvedValue('ok');
+  describe('createOctokit', () => {
+    function clientUsing(
+      respond: Mock<Fetch>,
+    ): ReturnType<typeof createOctokit> {
+      return createOctokit('token', {
+        request: { fetch: respond },
+        retry: { retryAfterBaseValue: 1 },
+      });
+    }
 
-        const result = await retryTransient(request, sleep);
+    it('retries a server error', async () => {
+      const respond = fetchRespondingWith(502, 200);
+      const octokit = clientUsing(respond);
 
-        expect(result).toBe('ok');
-        expect(request).toHaveBeenCalledTimes(2);
-      },
-    );
+      await octokit.rest.repos.get({ owner: 'o', repo: 'r' });
 
-    it('retries a 403 that is a rate limit', async () => {
-      const request = vi
-        .fn<() => Promise<string>>()
-        .mockRejectedValueOnce(failure(403, 'API rate limit exceeded'))
-        .mockResolvedValue('ok');
-
-      const result = await retryTransient(request, sleep);
-
-      expect(result).toBe('ok');
-      expect(request).toHaveBeenCalledTimes(2);
+      expect(respond).toHaveBeenCalledTimes(2);
     });
 
-    it.each([
-      ['a 401', failure(401)],
-      ['a 404', failure(404)],
-      ['a 403 that is not a rate limit', failure(403, 'Forbidden')],
-      ['an error with no status', failure(undefined)],
-    ])('does not retry %s', async (_name, error) => {
-      const request = vi.fn<() => Promise<string>>().mockRejectedValue(error);
+    it('does not retry a request that cannot succeed later', async () => {
+      const respond = fetchRespondingWith(404);
+      const octokit = clientUsing(respond);
 
-      const result = retryTransient(request, sleep);
+      const result = octokit.rest.repos.get({ owner: 'o', repo: 'r' });
 
-      await expect(result).rejects.toBe(error);
-      expect(request).toHaveBeenCalledTimes(1);
+      await expect(result).rejects.toMatchObject({ status: 404 });
+      expect(respond).toHaveBeenCalledTimes(1);
     });
 
-    it('gives up after three attempts', async () => {
-      const request = vi
-        .fn<() => Promise<string>>()
-        .mockRejectedValue(failure(502));
+    it('does not retry when the request opts out, for a write', async () => {
+      const respond = fetchRespondingWith(502, 200);
+      const octokit = clientUsing(respond);
 
-      const result = retryTransient(request, sleep);
+      const result = octokit.rest.issues.createComment({
+        owner: 'o',
+        repo: 'r',
+        issue_number: 1,
+        body: 'hi',
+        request: { retries: 0 },
+      });
 
-      await expect(result).rejects.toThrow('failed');
-      expect(request).toHaveBeenCalledTimes(3);
+      await expect(result).rejects.toMatchObject({ status: 502 });
+      expect(respond).toHaveBeenCalledTimes(1);
     });
   });
 });
