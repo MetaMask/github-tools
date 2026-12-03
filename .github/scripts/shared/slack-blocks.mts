@@ -3,9 +3,15 @@ export type SlackBlock = {
   text: { type: string; text: string };
 };
 
-// Slack rejects section text over 3000 characters, so stay under it.
+/** Slack rejects section text over 3000 characters, so stay under it. */
 export const MAX_SECTION_LENGTH = 2800;
 
+/**
+ * Escapes the characters Slack treats as markup.
+ *
+ * @param text - The text to escape.
+ * @returns The escaped text.
+ */
 export function escapeSlack(text: string): string {
   return text
     .replace(/&/gu, '&amp;')
@@ -13,9 +19,15 @@ export function escapeSlack(text: string): string {
     .replace(/>/gu, '&gt;');
 }
 
-// Escapes the text and cuts it so the escaped text is at most `maxLength`. It
-// goes by code point and escapes each one whole, so a cut can't land inside an
-// entity like `&amp;` or an emoji.
+/**
+ * Escapes the text and cuts it so the escaped text is at most `maxLength`. It
+ * goes by code point and escapes each one whole, so a cut can't land inside an
+ * entity like `&amp;` or an emoji.
+ *
+ * @param text - The text to escape and cut.
+ * @param maxLength - The most characters the escaped text may have.
+ * @returns The escaped text, ending in `…` when it was cut.
+ */
 export function escapeAndTruncate(text: string, maxLength: number): string {
   if (maxLength <= 0) {
     return '';
