@@ -42,17 +42,17 @@ export default defineConfig({
       provider: 'v8',
 
       include: ['src/**/*.ts', '.github/**/*.{js,mjs,mts,ts}'],
-      exclude: ['**/*.test.*', '.github/scripts/tests/**'],
+      exclude: ['**/*.test.*', '**/fixtures.mts', '.github/scripts/tests/**'],
       reporter: ['text', 'html', 'json-summary'],
       reportsDirectory: 'coverage',
 
       thresholds: {
         // Raises the thresholds in this file when coverage improves.
         autoUpdate: true,
-        branches: 42.22,
-        functions: 51.1,
-        lines: 41.78,
-        statements: 41.95,
+        branches: 43.74,
+        functions: 53.86,
+        lines: 43.24,
+        statements: 43.45,
       },
     },
   },

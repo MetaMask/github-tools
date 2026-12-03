@@ -1,0 +1,72 @@
+name: Remind Dependabot PRs
+description: 'Builds a Slack payload listing open Dependabot PRs grouped by owning team.'
+
+inputs:
+  github-token:
+    description: 'Token used to read the pull requests of this repository.'
+    required: true
+  planning-token:
+    description: 'Token with read access to MetaMask/MetaMask-planning (for topology.json).'
+    required: true
+  owner-teams:
+    description: 'Comma-separated list of team slugs that own the invoking repository. May be empty.'
+    required: false
+    default: ''
+  maintainer-team:
+    description: 'Team that looks after the PRs no team is requested on, and coordinates the ones many teams share.'
+    required: true
+  shared-team-threshold:
+    description: 'A PR requested from more than this many teams is listed under the maintainer team.'
+    required: false
+    default: '5'
+  guide-url:
+    description: 'Link to a guide for handling these PRs, shown in the message. Empty for none.'
+    required: false
+    default: ''
+  reminder-note:
+    description: 'Note shown under the counts, as Slack mrkdwn. Empty uses the built in note.'
+    required: false
+    default: ''
+
+outputs:
+  has-prs:
+    description: '"true" when there are open Dependabot PRs to report, otherwise "false".'
+    value: ${{ steps.reminder.outputs.has-prs }}
+  payload-path:
+    description: 'Path to the JSON file containing the Slack payload.'
+    value: ${{ steps.reminder.outputs.payload-path }}
+
+runs:
+  using: composite
+  steps:
+    # The script is a .mts file, which requires Node 22.18+ to run directly.
+    - name: Set up Node
+      uses: actions/setup-node@v6
+      with:
+        node-version: '24'
+
+    # Corepack resolves Yarn from the working directory, so install from the
+    # github-tools root to use its own pinned Yarn and lockfile.
+    - name: Install github-tools dependencies
+      shell: bash
+      working-directory: ${{ github.action_path }}/../../..
+      run: |
+        set -euo pipefail
+        corepack enable
+        corepack yarn install --immutable
+
+    - name: Build Dependabot PR reminder
+      id: reminder
+      shell: bash
+      env:
+        GITHUB_REPOSITORY: ${{ github.repository }}
+        GH_TOKEN: ${{ inputs.github-token }}
+        PLANNING_TOKEN: ${{ inputs.planning-token }}
+        OWNER_TEAMS: ${{ inputs.owner-teams }}
+        MAINTAINER_TEAM: ${{ inputs.maintainer-team }}
+        SHARED_TEAM_THRESHOLD: ${{ inputs.shared-team-threshold }}
+        GUIDE_URL: ${{ inputs.guide-url }}
+        REMINDER_NOTE: ${{ inputs.reminder-note }}
+      run: |
+        set -euo pipefail
+        node "$GITHUB_ACTION_PATH/../../scripts/dependabot-pr-reminder/cli.mts"
