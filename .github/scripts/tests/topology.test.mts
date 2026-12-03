@@ -1,6 +1,6 @@
-import type { Octokit } from 'octokit';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { Octokit } from '../shared/octokit.mts';
 import {
   fetchTopology,
   getSlackHandle,

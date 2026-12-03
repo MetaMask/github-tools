@@ -1,7 +1,7 @@
-import type { Octokit } from 'octokit';
 import { describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 
+import type { Octokit } from '../shared/octokit.mts';
 import { fetchDependabotPullRequests } from './github-api.mts';
 import type { PullRequest } from './types.mts';
 

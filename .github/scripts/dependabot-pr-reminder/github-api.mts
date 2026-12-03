@@ -1,5 +1,4 @@
-import type { Octokit } from 'octokit';
-
+import type { Octokit } from '../shared/octokit.mts';
 import type { PullRequest } from './types.mts';
 
 /**

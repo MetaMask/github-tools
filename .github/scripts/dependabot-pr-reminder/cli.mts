@@ -1,4 +1,5 @@
-import { appendFile, writeFile } from 'node:fs/promises';
+import * as core from '@actions/core';
+import { writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 
 import { createOctokit } from '../shared/octokit.mts';
@@ -19,16 +20,9 @@ async function main(): Promise<void> {
   const maintainerTeam = environment.MAINTAINER_TEAM;
   const githubToken = environment.GH_TOKEN;
   const planningToken = environment.PLANNING_TOKEN;
-  const outputPath = environment.GITHUB_OUTPUT;
-  if (
-    !repository ||
-    !maintainerTeam ||
-    !githubToken ||
-    !planningToken ||
-    !outputPath
-  ) {
+  if (!repository || !maintainerTeam || !githubToken || !planningToken) {
     throw new Error(
-      'GITHUB_REPOSITORY, MAINTAINER_TEAM, GH_TOKEN, PLANNING_TOKEN and GITHUB_OUTPUT are required',
+      'GITHUB_REPOSITORY, MAINTAINER_TEAM, GH_TOKEN and PLANNING_TOKEN are required',
     );
   }
 
@@ -37,8 +31,8 @@ async function main(): Promise<void> {
     repository,
   );
   if (pullRequests.length === 0) {
-    console.log('No open Dependabot pull requests to report.');
-    await appendFile(outputPath, 'has-prs=false\n');
+    core.info('No open Dependabot pull requests to report.');
+    core.setOutput('has-prs', false);
     return;
   }
 
@@ -52,8 +46,8 @@ async function main(): Promise<void> {
   try {
     topology = await fetchTopology(createOctokit(planningToken));
   } catch (error) {
-    console.log(
-      `::warning::Could not read topology.json, posting without Slack tags: ${String(error)}`,
+    core.warning(
+      `Could not read topology.json, posting without Slack tags: ${String(error)}`,
     );
   }
 
@@ -68,12 +62,12 @@ async function main(): Promise<void> {
     'dependabot-reminder-payload.json',
   );
   await writeFile(payloadPath, JSON.stringify(payload));
-  await appendFile(outputPath, `has-prs=true\npayload-path=${payloadPath}\n`);
+  core.setOutput('has-prs', true);
+  core.setOutput('payload-path', payloadPath);
 }
 
 try {
   await main();
 } catch (error) {
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exitCode = 1;
+  core.setFailed(error instanceof Error ? error.message : String(error));
 }

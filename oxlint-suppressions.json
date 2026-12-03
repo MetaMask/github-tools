@@ -58,17 +58,14 @@
     "typescript/no-explicit-any": {
       "count": 6
     },
-    "typescript/no-unsafe-argument": {
-      "count": 4
-    },
     "typescript/no-unsafe-assignment": {
-      "count": 12
+      "count": 8
     },
     "typescript/no-unsafe-call": {
-      "count": 14
+      "count": 3
     },
     "typescript/no-unsafe-member-access": {
-      "count": 21
+      "count": 9
     },
     "typescript/prefer-nullish-coalescing": {
       "count": 6
