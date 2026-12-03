@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { classifyPullRequests } from '../../dependabot-pr-reminder/classify-pull-requests.mts';
+import { classifyPullRequests } from './classify-pull-requests.mts';
 import { pr } from './fixtures.mts';
 
 const options = { sharedTeamThreshold: 3 };

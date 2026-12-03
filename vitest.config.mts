@@ -42,7 +42,7 @@ export default defineConfig({
       provider: 'v8',
 
       include: ['src/**/*.ts', '.github/**/*.{js,mjs,mts,ts}'],
-      exclude: ['**/*.test.*', '.github/scripts/tests/**'],
+      exclude: ['**/*.test.*', '**/fixtures.mts', '.github/scripts/tests/**'],
       reporter: ['text', 'html', 'json-summary'],
       reportsDirectory: 'coverage',
 

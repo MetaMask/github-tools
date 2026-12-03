@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { describeUpdate } from '../../dependabot-pr-reminder/dependabot-title.mts';
+import { describeUpdate } from './dependabot-title.mts';
 
 describe('dependabot-title', () => {
   describe('describeUpdate', () => {

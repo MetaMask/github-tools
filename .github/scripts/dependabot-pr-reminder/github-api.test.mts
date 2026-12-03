@@ -2,8 +2,8 @@ import type { Octokit } from 'octokit';
 import { describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 
-import { fetchDependabotPullRequests } from '../../dependabot-pr-reminder/github-api.mts';
-import type { PullRequest } from '../../dependabot-pr-reminder/types.mts';
+import { fetchDependabotPullRequests } from './github-api.mts';
+import type { PullRequest } from './types.mts';
 
 type Node = {
   number: number;

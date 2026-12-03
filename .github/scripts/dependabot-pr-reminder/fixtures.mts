@@ -1,5 +1,5 @@
-import type { buildSlackPayload } from '../../dependabot-pr-reminder/slack-payload.mts';
-import type { PullRequest } from '../../dependabot-pr-reminder/types.mts';
+import type { buildSlackPayload } from './slack-payload.mts';
+import type { PullRequest } from './types.mts';
 
 export function pr(overrides: Partial<PullRequest> = {}): PullRequest {
   return {
