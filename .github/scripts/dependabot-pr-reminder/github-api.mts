@@ -1,6 +1,5 @@
 import type { Octokit } from '@octokit/rest';
 
-import { retryTransient } from '../shared/octokit.mts';
 import type { PullRequest } from './types.mts';
 
 type SearchResult = {
@@ -57,10 +56,10 @@ export async function fetchDependabotPullRequests(
   const fetchPage = async (
     endCursor: string | null,
   ): Promise<SearchResult['search']> => {
-    const { search } = await retryTransient(
-      async () =>
-        await octokit.graphql<SearchResult>(QUERY, { searchQuery, endCursor }),
-    );
+    const { search } = await octokit.graphql<SearchResult>(QUERY, {
+      searchQuery,
+      endCursor,
+    });
     return search;
   };
 
