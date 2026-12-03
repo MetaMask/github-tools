@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { classifyPullRequests } from '../../dependabot-pr-reminder/classify.mts';
+import { classifyPullRequests } from '../../dependabot-pr-reminder/classify-pull-requests.mts';
 import { pr } from './fixtures.mts';
 
 const options = { sharedTeamThreshold: 3 };
 
-describe('classify', () => {
+describe('classify-pull-requests', () => {
   describe('classifyPullRequests', () => {
     it('lists a PR under each requested team', () => {
       const pullRequest = pr({ requestedTeams: ['a', 'b'] });

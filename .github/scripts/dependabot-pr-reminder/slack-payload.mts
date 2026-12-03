@@ -10,6 +10,7 @@ import type { Topology } from '../shared/topology.mts';
 import { describeUpdate } from './dependabot-title.mts';
 import type { PullRequest, Reminder } from './types.mts';
 
+/** A Slack block the reminder uses. */
 type ReminderBlock =
   | SlackBlock
   | {
@@ -19,9 +20,10 @@ type ReminderBlock =
   | { type: 'context'; elements: { type: 'mrkdwn'; text: string }[] }
   | { type: 'divider' };
 
-type CiState = PullRequest['ciState'];
-
-const CI: Record<CiState, { icon: string; count: string; legend: string }> = {
+const CI: Record<
+  PullRequest['ciState'],
+  { icon: string; count: string; legend: string }
+> = {
   passing: {
     icon: ':white_check_mark:',
     count: 'passing',
@@ -48,7 +50,7 @@ const context = (text: string): ReminderBlock => ({
   elements: [{ type: 'mrkdwn', text }],
 });
 
-const describe = ({ title }: PullRequest): string =>
+const describePullRequest = ({ title }: PullRequest): string =>
   describeUpdate(title) ?? escapeAndTruncate(title, MAX_TITLE_LENGTH);
 
 /**
@@ -76,6 +78,18 @@ function packItems(heading: string, items: string[]): ReminderBlock[] {
   return chunks.map((chunk) => section(`${heading}\n${chunk.join('\n\n')}`));
 }
 
+/**
+ * Builds the Slack message, tagging the teams that own each PR.
+ *
+ * @param reminder - The PRs grouped by team.
+ * @param topology - The parsed `topology.json`, used for the Slack handles.
+ * @param options - The options.
+ * @param options.maintainerTeam - The team that coordinates PRs with no single owner.
+ * @param options.repository - The repository as `owner/name`.
+ * @param options.guideUrl - A link to a guide, shown under the note.
+ * @param options.note - Replaces the default note.
+ * @returns The message text and blocks.
+ */
 export function buildSlackPayload(
   reminder: Reminder,
   topology: Topology,
@@ -105,43 +119,52 @@ export function buildSlackPayload(
   const tags = (teams: string[]): string => teams.map(tag).join(' ');
 
   // Each PR is listed once, with every team it was requested from.
-  const owned = new Map<
+  const pullRequestsWithOwners = new Map<
     number,
     { pullRequest: PullRequest; teams: string[] }
   >();
-  const own = (pullRequest: PullRequest, team: string): void => {
-    const entry = owned.get(pullRequest.number);
+  const addOwner = (pullRequest: PullRequest, team: string): void => {
+    const entry = pullRequestsWithOwners.get(pullRequest.number);
     if (entry) {
       entry.teams.push(team);
     } else {
-      owned.set(pullRequest.number, { pullRequest, teams: [team] });
+      pullRequestsWithOwners.set(pullRequest.number, {
+        pullRequest,
+        teams: [team],
+      });
     }
   };
   for (const [team, pullRequests] of reminder.byTeam) {
     for (const pullRequest of pullRequests) {
-      own(pullRequest, team);
+      addOwner(pullRequest, team);
     }
   }
   for (const pullRequest of reminder.maintainer.noTeam) {
-    own(pullRequest, maintainerTeam);
+    addOwner(pullRequest, maintainerTeam);
   }
 
   // When every PR belongs to the same teams, tag them once instead of under
   // each PR.
   const sharedTeams =
-    owned.size > 1 &&
-    new Set([...owned.values()].map(({ teams }) => [...teams].sort().join(',')))
-      .size === 1
-      ? [...owned.values()][0]?.teams
+    pullRequestsWithOwners.size > 1 &&
+    new Set(
+      [...pullRequestsWithOwners.values()].map(({ teams }) =>
+        [...teams].sort().join(','),
+      ),
+    ).size === 1
+      ? [...pullRequestsWithOwners.values()][0]?.teams
       : undefined;
 
   const link = ({ url, number }: PullRequest): string => `<${url}|#${number}>`;
-  const ownedItems = (states: CiState[], withIcon: boolean): string[] =>
-    [...owned.values()]
+  const ownedItems = (
+    states: PullRequest['ciState'][],
+    withIcon: boolean,
+  ): string[] =>
+    [...pullRequestsWithOwners.values()]
       .filter(({ pullRequest }) => states.includes(pullRequest.ciState))
       .map(
         ({ pullRequest, teams }) =>
-          `${withIcon ? `${CI[pullRequest.ciState].icon} ` : ''}${link(pullRequest)} ${describe(pullRequest)}${sharedTeams ? '' : `\n${tags(teams)}`}`,
+          `${withIcon ? `${CI[pullRequest.ciState].icon} ` : ''}${link(pullRequest)} ${describePullRequest(pullRequest)}${sharedTeams ? '' : `\n${tags(teams)}`}`,
       );
 
   const shared = reminder.maintainer.sharedByManyTeams;
@@ -163,19 +186,21 @@ export function buildSlackPayload(
           `*:busts_in_silhouette: Shared by many teams*\nCoordinated by ${tags([maintainerTeam])}`,
           shared.map(
             (pullRequest) =>
-              `${CI[pullRequest.ciState].icon} ${link(pullRequest)} ${describe(pullRequest)} · ${pullRequest.requestedTeams.length} teams`,
+              `${CI[pullRequest.ciState].icon} ${link(pullRequest)} ${describePullRequest(pullRequest)} · ${pullRequest.requestedTeams.length} teams`,
           ),
         )
       : [],
   ].filter((group) => group.length > 0);
 
-  const all = [...owned.values()]
+  const all = [...pullRequestsWithOwners.values()]
     .map(({ pullRequest }) => pullRequest)
     .concat(shared);
-  const counts = (Object.keys(CI) as CiState[]).flatMap((state) => {
-    const total = all.filter(({ ciState }) => ciState === state).length;
-    return total > 0 ? [`${CI[state].icon} ${total} ${CI[state].count}`] : [];
-  });
+  const counts = (Object.keys(CI) as PullRequest['ciState'][]).flatMap(
+    (state) => {
+      const total = all.filter(({ ciState }) => ciState === state).length;
+      return total > 0 ? [`${CI[state].icon} ${total} ${CI[state].count}`] : [];
+    },
+  );
 
   const noteText = note?.trim() ? note : NOTE;
   const noteSectionText = [
