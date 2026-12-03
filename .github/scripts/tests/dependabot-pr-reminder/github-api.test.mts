@@ -1,4 +1,4 @@
-import type { Octokit } from '@octokit/rest';
+import type { Octokit } from 'octokit';
 import { describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 
