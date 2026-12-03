@@ -1,7 +1,5 @@
 import type { Octokit } from '@octokit/rest';
 
-import { retryTransient } from './octokit.mts';
-
 /** `topology.json` from MetaMask-planning, keyed by team. */
 export type Topology = Record<
   string,
@@ -18,15 +16,12 @@ export function normalizeTeamSlug(team: string): string {
 }
 
 export async function fetchTopology(octokit: Octokit): Promise<Topology> {
-  const { data } = await retryTransient(
-    async () =>
-      await octokit.rest.repos.getContent({
-        owner: 'MetaMask',
-        repo: 'MetaMask-planning',
-        path: 'topology.json',
-        mediaType: { format: 'raw' },
-      }),
-  );
+  const { data } = await octokit.rest.repos.getContent({
+    owner: 'MetaMask',
+    repo: 'MetaMask-planning',
+    path: 'topology.json',
+    mediaType: { format: 'raw' },
+  });
   if (typeof data !== 'string') {
     throw new Error('topology.json was not returned as raw text');
   }
