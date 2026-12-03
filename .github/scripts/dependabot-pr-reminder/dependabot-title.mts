@@ -1,8 +1,10 @@
 import { escapeSlack } from '../shared/slack-blocks.mts';
 
-// `chore(deps-dev): bump foo from 1.0.0 to 2.0.0` and
-// `chore(deps): bump the foo group across 1 directory with 7 updates`. The
-// scope is captured to tell `deps-dev` from `deps`.
+/**
+ * Matches `chore(deps-dev): bump foo from 1.0.0 to 2.0.0` and
+ * `chore(deps): bump the foo group across 1 directory with 7 updates`. The
+ * scope is captured to tell `deps-dev` from `deps`.
+ */
 const PREFIX = String.raw`(?:[a-z]+(?:\(([^)]*)\))?!?:\s*)?`;
 const PACKAGE = new RegExp(
   `^${PREFIX}bump\\s+(\\S+)\\s+from\\s+(\\S+)\\s+to\\s+(\\S+?)(?:\\s+in\\s.*)?$`,
@@ -16,7 +18,12 @@ const GROUP = new RegExp(
 const code = (value: string): string =>
   `\`${escapeSlack(value).replaceAll('`', "'")}\``;
 
-// Shortens a Dependabot title to `foo 1.0.0 → 2.0.0`, or undefined if it isn't one.
+/**
+ * Shortens a Dependabot title to `foo 1.0.0 → 2.0.0`.
+ *
+ * @param title - The pull request title.
+ * @returns The short description, or `undefined` if the title isn't a Dependabot one.
+ */
 export function describeUpdate(title: string): string | undefined {
   const [, scope, name, from, to] = PACKAGE.exec(title.trim()) ?? [];
   if (name && from && to) {
