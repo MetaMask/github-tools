@@ -1,4 +1,4 @@
-import type { Octokit } from '@octokit/rest';
+import type { Octokit } from 'octokit';
 
 /** `topology.json` from MetaMask-planning, keyed by team. */
 export type Topology = Record<
