@@ -37,8 +37,8 @@ type SearchResult = {
 
 /** One query returns everything needed, so a run costs one request per 100 PRs. */
 const QUERY = `
-query($searchQuery: String!, $endCursor: String) {
-  search(query: $searchQuery, type: ISSUE, first: 100, after: $endCursor) {
+query($searchQuery: String!, $cursor: String) {
+  search(query: $searchQuery, type: ISSUE, first: 100, after: $cursor) {
     pageInfo { hasNextPage endCursor }
     nodes {
       ... on PullRequest {
@@ -73,25 +73,11 @@ export async function fetchDependabotPullRequests(
   octokit: Octokit,
   repository: string,
 ): Promise<PullRequest[]> {
-  const searchQuery = `repo:${repository} is:pr is:open draft:false author:app/dependabot`;
-  const fetchPage = async (
-    endCursor: string | null,
-  ): Promise<SearchResult['search']> => {
-    const { search } = await octokit.graphql<SearchResult>(QUERY, {
-      searchQuery,
-      endCursor,
-    });
-    return search;
-  };
+  const { search } = await octokit.graphql.paginate<SearchResult>(QUERY, {
+    searchQuery: `repo:${repository} is:pr is:open draft:false author:app/dependabot`,
+  });
 
-  let page = await fetchPage(null);
-  const nodes = [...page.nodes];
-  while (page.pageInfo.hasNextPage) {
-    page = await fetchPage(page.pageInfo.endCursor);
-    nodes.push(...page.nodes);
-  }
-
-  return nodes.map((node) => {
+  return search.nodes.map((node) => {
     const rollupState = node.commits.nodes[0]?.commit.statusCheckRollup?.state;
     return {
       number: node.number,

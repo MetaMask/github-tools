@@ -30,66 +30,35 @@ function node(overrides: Partial<Node> = {}): Node {
   };
 }
 
-type Graphql = (query: string, variables: object) => Promise<unknown>;
+type Paginate = (query: string, variables: object) => Promise<unknown>;
 
-// One response per page, each pointing at the next one except the last.
-function octokitReturning(...pages: Node[][]): {
+function octokitReturning(nodes: Node[]): {
   octokit: Octokit;
-  graphql: Mock<Graphql>;
+  paginate: Mock<Paginate>;
 } {
-  const graphql = vi.fn<Graphql>();
-  pages.forEach((nodes, index) => {
-    const hasNextPage = index < pages.length - 1;
-    graphql.mockResolvedValueOnce({
-      search: {
-        pageInfo: {
-          hasNextPage,
-          endCursor: hasNextPage ? `cursor-${index}` : null,
-        },
-        nodes,
-      },
-    });
+  const paginate = vi.fn<Paginate>().mockResolvedValue({
+    search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes },
   });
-  return { octokit: { graphql } as unknown as Octokit, graphql };
+  return { octokit: { graphql: { paginate } } as unknown as Octokit, paginate };
 }
 
-async function fetchFrom(...pages: Node[][]): Promise<PullRequest[]> {
+async function fetchFrom(nodes: Node[]): Promise<PullRequest[]> {
   return await fetchDependabotPullRequests(
-    octokitReturning(...pages).octokit,
+    octokitReturning(nodes).octokit,
     'MetaMask/core',
   );
 }
 
 describe('github-api', () => {
   describe('fetchDependabotPullRequests', () => {
-    it('needs one request for one page and searches for open Dependabot PRs', async () => {
-      const { octokit, graphql } = octokitReturning([node()]);
+    it('searches for open Dependabot PRs', async () => {
+      const { octokit, paginate } = octokitReturning([node()]);
 
       await fetchDependabotPullRequests(octokit, 'MetaMask/core');
 
-      expect(graphql).toHaveBeenCalledTimes(1);
-      expect(graphql.mock.calls[0]?.[1]).toStrictEqual({
+      expect(paginate.mock.calls[0]?.[1]).toStrictEqual({
         searchQuery:
           'repo:MetaMask/core is:pr is:open draft:false author:app/dependabot',
-        endCursor: null,
-      });
-    });
-
-    it('follows the cursor to the next page and maps the PRs of every page', async () => {
-      const { octokit, graphql } = octokitReturning(
-        [node({ number: 1 })],
-        [node({ number: 2 })],
-      );
-
-      const pullRequests = await fetchDependabotPullRequests(
-        octokit,
-        'MetaMask/core',
-      );
-
-      expect(pullRequests.map(({ number }) => number)).toStrictEqual([1, 2]);
-      expect(graphql).toHaveBeenCalledTimes(2);
-      expect(graphql.mock.calls[1]?.[1]).toMatchObject({
-        endCursor: 'cursor-0',
       });
     });
 
