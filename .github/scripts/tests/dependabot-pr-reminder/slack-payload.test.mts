@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { buildSlackPayload } from '../../dependabot-pr-reminder/slack-payload.mts';
 import type {
   PullRequest,
-  Reminder,
+  PullRequests,
 } from '../../dependabot-pr-reminder/types.mts';
 import { pr, sectionText } from './fixtures.mts';
 
@@ -18,32 +18,30 @@ const topology = {
   },
 };
 
-function reminder(parts: {
-  byTeam?: Record<string, PullRequest[]>;
+function grouped(parts: {
+  byOwner?: Record<string, PullRequest[]>;
   shared?: PullRequest[];
-  noTeam?: PullRequest[];
-}): Reminder {
+  withNoOwners?: PullRequest[];
+}): PullRequests {
   return {
-    byTeam: new Map(Object.entries(parts.byTeam ?? {})),
-    maintainer: {
-      sharedByManyTeams: parts.shared ?? [],
-      noTeam: parts.noTeam ?? [],
-    },
+    byOwner: new Map(Object.entries(parts.byOwner ?? {})),
+    sharedByManyOwners: parts.shared ?? [],
+    withNoOwners: parts.withNoOwners ?? [],
   };
 }
 
 function build(
-  parts: Parameters<typeof reminder>[0],
+  parts: Parameters<typeof grouped>[0],
   extra = {},
 ): ReturnType<typeof buildSlackPayload> {
-  return buildSlackPayload(reminder(parts), topology, {
+  return buildSlackPayload(grouped(parts), topology, {
     ...options,
     ...extra,
   });
 }
 
 // The blocks after the header, counts, note and first divider.
-function groups(parts: Parameters<typeof reminder>[0]): string[] {
+function groups(parts: Parameters<typeof grouped>[0]): string[] {
   return build(parts)
     .blocks.slice(4, -2)
     .map((block) => sectionText(block) || '---');
@@ -52,7 +50,9 @@ function groups(parts: Parameters<typeof reminder>[0]): string[] {
 describe('slack-payload', () => {
   describe('buildSlackPayload', () => {
     it('puts the header, counts and note above the groups and the legend below', () => {
-      const { blocks } = build({ byTeam: { a: [pr({ ciState: 'failing' })] } });
+      const { blocks } = build({
+        byOwner: { a: [pr({ ciState: 'failing' })] },
+      });
 
       const types = blocks.map(({ type }) => type);
 
@@ -69,7 +69,7 @@ describe('slack-payload', () => {
 
     it('counts the open PRs by CI state', () => {
       const { blocks } = build({
-        byTeam: {
+        byOwner: {
           a: [
             pr({ number: 1, ciState: 'passing' }),
             pr({ number: 2, ciState: 'failing' }),
@@ -87,7 +87,7 @@ describe('slack-payload', () => {
 
     it('links the guide under the note when there is one', () => {
       const { blocks } = build(
-        { byTeam: { a: [pr()] } },
+        { byOwner: { a: [pr()] } },
         { guideUrl: 'https://example.com/guide' },
       );
 
@@ -98,7 +98,7 @@ describe('slack-payload', () => {
 
     it('groups PRs by CI state, with the shared ones last', () => {
       const headings = groups({
-        byTeam: {
+        byOwner: {
           a: [
             pr({ number: 1, ciState: 'passing' }),
             pr({ number: 2, ciState: 'failing' }),
@@ -121,7 +121,7 @@ describe('slack-payload', () => {
 
     it('shows the package, versions and teams of each PR', () => {
       const [text] = groups({
-        byTeam: {
+        byOwner: {
           a: [pr({ number: 7, ciState: 'failing' })],
           b: [pr({ number: 7, ciState: 'failing' })],
           plain: [pr({ number: 7, ciState: 'failing' })],
@@ -135,7 +135,7 @@ describe('slack-payload', () => {
 
     it('lists each PR once, even when many teams share it', () => {
       const { blocks } = build({
-        byTeam: {
+        byOwner: {
           a: [pr({ number: 1 }), pr({ number: 2 })],
           b: [pr({ number: 2 })],
         },
@@ -148,7 +148,7 @@ describe('slack-payload', () => {
 
     it('shows a PR with no team under the maintainer team', () => {
       const [text] = groups({
-        noTeam: [pr({ number: 5, ciState: 'passing' })],
+        withNoOwners: [pr({ number: 5, ciState: 'passing' })],
       });
 
       expect(text).toBe(
@@ -178,7 +178,7 @@ describe('slack-payload', () => {
 
     it('shows an icon on each PR in the in progress group', () => {
       const [text] = groups({
-        byTeam: {
+        byOwner: {
           a: [
             pr({ number: 1, ciState: 'pending' }),
             pr({ number: 2, ciState: 'unknown' }),
@@ -192,7 +192,7 @@ describe('slack-payload', () => {
 
     it('mentions the teams that have a handle in the text', () => {
       const { text } = build({
-        byTeam: { a: [pr()], b: [pr()], plain: [pr()] },
+        byOwner: { a: [pr()], b: [pr()], plain: [pr()] },
       });
 
       expect(text).toBe(
@@ -202,7 +202,7 @@ describe('slack-payload', () => {
 
     it('escapes and shortens the title of a PR it cannot read', () => {
       const [text] = groups({
-        byTeam: { a: [pr({ title: `Odd <title> & ${'x'.repeat(500)}` })] },
+        byOwner: { a: [pr({ title: `Odd <title> & ${'x'.repeat(500)}` })] },
       });
 
       expect(text).toContain('Odd &lt;title&gt; &amp; ');
@@ -219,7 +219,7 @@ describe('slack-payload', () => {
         }),
       );
 
-      const sections = groups({ byTeam: { a: pullRequests } });
+      const sections = groups({ byOwner: { a: pullRequests } });
 
       expect(sections.length).toBeGreaterThan(1);
       for (const text of sections) {
@@ -231,7 +231,7 @@ describe('slack-payload', () => {
 
     it('tags a team that owns every PR once at the top, not under each PR', () => {
       const { blocks } = build({
-        byTeam: {
+        byOwner: {
           a: [
             pr({ number: 1, ciState: 'failing' }),
             pr({ number: 2, ciState: 'failing' }),
@@ -249,7 +249,7 @@ describe('slack-payload', () => {
 
     it('tags several teams once at the top when every PR has the same teams', () => {
       const { blocks, text } = build({
-        byTeam: {
+        byOwner: {
           a: [pr({ number: 1 }), pr({ number: 2 })],
           b: [pr({ number: 1 }), pr({ number: 2 })],
         },
@@ -265,7 +265,7 @@ describe('slack-payload', () => {
 
     it('keeps the teams under each PR when the PRs have different teams', () => {
       const { blocks } = build({
-        byTeam: { a: [pr({ number: 1 })], b: [pr({ number: 2 })] },
+        byOwner: { a: [pr({ number: 1 })], b: [pr({ number: 2 })] },
       });
 
       const note = sectionText(blocks[2]);
@@ -278,7 +278,7 @@ describe('slack-payload', () => {
 
     it('uses the note it is given instead of the built in one', () => {
       const { blocks } = build(
-        { byTeam: { a: [pr()] } },
+        { byOwner: { a: [pr()] } },
         { note: 'Custom note.' },
       );
 
@@ -288,7 +288,7 @@ describe('slack-payload', () => {
     });
 
     it('keeps the built in note when the given note is blank', () => {
-      const { blocks } = build({ byTeam: { a: [pr()] } }, { note: '  ' });
+      const { blocks } = build({ byOwner: { a: [pr()] } }, { note: '  ' });
 
       const note = sectionText(blocks[2]);
 
@@ -297,7 +297,7 @@ describe('slack-payload', () => {
 
     it('tags a shared owner before a custom note and links the guide after it', () => {
       const { blocks } = build(
-        { byTeam: { a: [pr({ number: 1 }), pr({ number: 2 })] } },
+        { byOwner: { a: [pr({ number: 1 }), pr({ number: 2 })] } },
         { note: 'Custom note.', guideUrl: 'https://example.com/guide' },
       );
 
@@ -310,7 +310,7 @@ describe('slack-payload', () => {
 
     it('accepts a note that fits in one section', () => {
       const act = (): unknown =>
-        buildSlackPayload(reminder({ byTeam: { a: [pr()] } }), topology, {
+        buildSlackPayload(grouped({ byOwner: { a: [pr()] } }), topology, {
           ...options,
           note: 'x'.repeat(2800),
         });
@@ -326,7 +326,7 @@ describe('slack-payload', () => {
       ],
     ])('rejects %s', (_name, extra) => {
       const act = (): unknown =>
-        buildSlackPayload(reminder({ byTeam: { a: [pr()] } }), topology, {
+        buildSlackPayload(grouped({ byOwner: { a: [pr()] } }), topology, {
           ...options,
           ...extra,
         });

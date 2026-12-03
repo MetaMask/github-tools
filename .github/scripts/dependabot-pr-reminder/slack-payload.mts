@@ -8,7 +8,7 @@ import type { SlackBlock } from '../shared/slack-blocks.mts';
 import { getSlackHandle, normalizeTeamSlug } from '../shared/topology.mts';
 import type { Topology } from '../shared/topology.mts';
 import { describeUpdate } from './dependabot-title.mts';
-import type { PullRequest, Reminder } from './types.mts';
+import type { PullRequest, PullRequests } from './types.mts';
 
 /**
  * A Slack block the reminder uses: a text block, a header whose `text` is the
@@ -84,7 +84,7 @@ function packItems(heading: string, items: string[]): ReminderBlock[] {
 /**
  * Builds the Slack message, tagging the teams that own each PR.
  *
- * @param reminder - The PRs grouped by team.
+ * @param pullRequests - The PRs grouped by owner.
  * @param topology - The parsed `topology.json`, used for the Slack handles.
  * @param options - The options.
  * @param options.maintainerTeam - The team that coordinates PRs with no single owner.
@@ -94,7 +94,7 @@ function packItems(heading: string, items: string[]): ReminderBlock[] {
  * @returns The message text and blocks.
  */
 export function buildSlackPayload(
-  reminder: Reminder,
+  pullRequests: PullRequests,
   topology: Topology,
   {
     maintainerTeam,
@@ -137,12 +137,12 @@ export function buildSlackPayload(
       });
     }
   };
-  for (const [team, pullRequests] of reminder.byTeam) {
-    for (const pullRequest of pullRequests) {
+  for (const [team, ownedPullRequests] of pullRequests.byOwner) {
+    for (const pullRequest of ownedPullRequests) {
       addOwner(pullRequest, team);
     }
   }
-  for (const pullRequest of reminder.maintainer.noTeam) {
+  for (const pullRequest of pullRequests.withNoOwners) {
     addOwner(pullRequest, maintainerTeam);
   }
 
@@ -170,7 +170,7 @@ export function buildSlackPayload(
           `${withIcon ? `${CI[pullRequest.ciState].icon} ` : ''}${link(pullRequest)} ${describePullRequest(pullRequest)}${sharedTeams ? '' : `\n${tags(teams)}`}`,
       );
 
-  const shared = reminder.maintainer.sharedByManyTeams;
+  const shared = pullRequests.sharedByManyOwners;
   const groups = [
     packItems(
       `*${CI.passing.icon} CI passing*`,

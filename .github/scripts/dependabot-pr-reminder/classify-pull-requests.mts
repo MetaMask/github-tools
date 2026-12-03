@@ -1,16 +1,16 @@
 import { normalizeTeamSlug } from '../shared/topology.mts';
-import type { PullRequest, Reminder } from './types.mts';
+import type { PullRequest, PullRequests } from './types.mts';
 
 /**
  * Groups PRs by the teams still requested as reviewers. A PR with more than
- * `sharedTeamThreshold` teams has no single owner, so it goes to the maintainer
- * team, like a PR with no team.
+ * `sharedTeamThreshold` owners has no single owner, so the maintainer team
+ * handles it, like a PR with no owner.
  *
  * @param pullRequests - The open Dependabot PRs.
  * @param options - The options.
  * @param options.ownerTeams - Only these teams are reminded, or every team when omitted.
- * @param options.sharedTeamThreshold - The most teams a PR can have and still be owned by them.
- * @returns The PRs grouped by team, plus the ones the maintainer team handles.
+ * @param options.sharedTeamThreshold - The most owners a PR can have and still be owned by them.
+ * @returns The PRs grouped by owner.
  */
 export function classifyPullRequests(
   pullRequests: PullRequest[],
@@ -18,35 +18,36 @@ export function classifyPullRequests(
     ownerTeams,
     sharedTeamThreshold,
   }: { ownerTeams?: string[] | undefined; sharedTeamThreshold: number },
-): Reminder {
-  const owners = ownerTeams?.map(normalizeTeamSlug);
-  const reminder: Reminder = {
-    byTeam: new Map(),
-    maintainer: { sharedByManyTeams: [], noTeam: [] },
+): PullRequests {
+  const allowedOwners = ownerTeams?.map(normalizeTeamSlug);
+  const grouped: PullRequests = {
+    byOwner: new Map(),
+    sharedByManyOwners: [],
+    withNoOwners: [],
   };
 
   for (const pullRequest of pullRequests) {
-    const teams = new Set(
+    const requestedOwners = new Set(
       pullRequest.requestedTeams
         .map(normalizeTeamSlug)
-        .filter((team) => !owners || owners.includes(team)),
+        .filter((team) => !allowedOwners || allowedOwners.includes(team)),
     );
 
-    if (teams.size > sharedTeamThreshold) {
-      reminder.maintainer.sharedByManyTeams.push(pullRequest);
-    } else if (teams.size > 0) {
-      for (const team of teams) {
-        const teamPullRequests = reminder.byTeam.get(team);
-        if (teamPullRequests) {
-          teamPullRequests.push(pullRequest);
+    if (requestedOwners.size > sharedTeamThreshold) {
+      grouped.sharedByManyOwners.push(pullRequest);
+    } else if (requestedOwners.size > 0) {
+      for (const owner of requestedOwners) {
+        const ownerPullRequests = grouped.byOwner.get(owner);
+        if (ownerPullRequests) {
+          ownerPullRequests.push(pullRequest);
         } else {
-          reminder.byTeam.set(team, [pullRequest]);
+          grouped.byOwner.set(owner, [pullRequest]);
         }
       }
     } else {
-      reminder.maintainer.noTeam.push(pullRequest);
+      grouped.withNoOwners.push(pullRequest);
     }
   }
 
-  return reminder;
+  return grouped;
 }
