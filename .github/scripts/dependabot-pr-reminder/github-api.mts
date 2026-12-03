@@ -1,24 +1,24 @@
-import { ghGraphqlPages } from '../shared/github-cli.mts';
-import type { GhOptions } from '../shared/github-cli.mts';
+import type { Octokit } from '@octokit/rest';
+
+import { retryTransient } from '../shared/octokit.mts';
 import type { PullRequest } from './types.mts';
 
-type SearchPage = {
-  data: {
-    search: {
-      nodes: {
-        number: number;
-        title: string;
-        url: string;
-        reviewRequests: {
-          nodes: {
-            requestedReviewer: { __typename: string; slug?: string } | null;
-          }[];
-        };
-        commits: {
-          nodes: { commit: { statusCheckRollup: { state: string } | null } }[];
-        };
-      }[];
-    };
+type SearchResult = {
+  search: {
+    pageInfo: { hasNextPage: boolean; endCursor: string | null };
+    nodes: {
+      number: number;
+      title: string;
+      url: string;
+      reviewRequests: {
+        nodes: {
+          requestedReviewer: { __typename: string; slug?: string } | null;
+        }[];
+      };
+      commits: {
+        nodes: { commit: { statusCheckRollup: { state: string } | null } }[];
+      };
+    }[];
   };
 };
 
@@ -50,32 +50,39 @@ const CI_STATES: Record<string, PullRequest['ciState']> = {
 };
 
 export async function fetchDependabotPullRequests(
+  octokit: Octokit,
   repository: string,
-  gh: GhOptions,
 ): Promise<PullRequest[]> {
-  const pages = await ghGraphqlPages<SearchPage>(
-    QUERY,
-    {
-      searchQuery: `repo:${repository} is:pr is:open draft:false author:app/dependabot`,
-    },
-    gh,
-  );
+  const searchQuery = `repo:${repository} is:pr is:open draft:false author:app/dependabot`;
+  const fetchPage = async (
+    endCursor: string | null,
+  ): Promise<SearchResult['search']> => {
+    const { search } = await retryTransient(
+      async () =>
+        await octokit.graphql<SearchResult>(QUERY, { searchQuery, endCursor }),
+    );
+    return search;
+  };
 
-  return pages
-    .flatMap((page) => page.data.search.nodes)
-    .map((node) => ({
-      number: node.number,
-      title: node.title,
-      url: node.url,
-      requestedTeams: node.reviewRequests.nodes.flatMap(
-        ({ requestedReviewer }) =>
-          requestedReviewer?.__typename === 'Team' && requestedReviewer.slug
-            ? [requestedReviewer.slug]
-            : [],
-      ),
-      ciState:
-        CI_STATES[
-          node.commits.nodes[0]?.commit.statusCheckRollup?.state ?? ''
-        ] ?? 'unknown',
-    }));
+  let page = await fetchPage(null);
+  const nodes = [...page.nodes];
+  while (page.pageInfo.hasNextPage) {
+    page = await fetchPage(page.pageInfo.endCursor);
+    nodes.push(...page.nodes);
+  }
+
+  return nodes.map((node) => ({
+    number: node.number,
+    title: node.title,
+    url: node.url,
+    requestedTeams: node.reviewRequests.nodes.flatMap(
+      ({ requestedReviewer }) =>
+        requestedReviewer?.__typename === 'Team' && requestedReviewer.slug
+          ? [requestedReviewer.slug]
+          : [],
+    ),
+    ciState:
+      CI_STATES[node.commits.nodes[0]?.commit.statusCheckRollup?.state ?? ''] ??
+      'unknown',
+  }));
 }

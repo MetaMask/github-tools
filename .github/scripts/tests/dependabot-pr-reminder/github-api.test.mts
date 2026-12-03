@@ -1,3 +1,4 @@
+import type { Octokit } from '@octokit/rest';
 import { describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 
@@ -29,47 +30,74 @@ function node(overrides: Partial<Node> = {}): Node {
   };
 }
 
-type Run = (args: string[]) => Promise<string>;
+type Graphql = (query: string, variables: object) => Promise<unknown>;
 
-function runReturning(...pages: Node[][]): Mock<Run> {
-  return vi
-    .fn<Run>()
-    .mockResolvedValue(
-      JSON.stringify(pages.map((nodes) => ({ data: { search: { nodes } } }))),
-    );
+// One response per page, each pointing at the next one except the last.
+function octokitReturning(...pages: Node[][]): {
+  octokit: Octokit;
+  graphql: Mock<Graphql>;
+} {
+  const graphql = vi.fn<Graphql>();
+  pages.forEach((nodes, index) => {
+    const hasNextPage = index < pages.length - 1;
+    graphql.mockResolvedValueOnce({
+      search: {
+        pageInfo: {
+          hasNextPage,
+          endCursor: hasNextPage ? `cursor-${index}` : null,
+        },
+        nodes,
+      },
+    });
+  });
+  return { octokit: { graphql } as unknown as Octokit, graphql };
 }
 
 async function fetchFrom(...pages: Node[][]): Promise<PullRequest[]> {
-  return await fetchDependabotPullRequests('MetaMask/core', {
-    environment: {},
-    run: runReturning(...pages),
-  });
+  return await fetchDependabotPullRequests(
+    octokitReturning(...pages).octokit,
+    'MetaMask/core',
+  );
 }
 
 describe('github-api', () => {
   describe('fetchDependabotPullRequests', () => {
     it('needs one request for one page and searches for open Dependabot PRs', async () => {
-      const run = runReturning([node()]);
-      await fetchDependabotPullRequests('MetaMask/core', {
-        environment: {},
-        run,
-      });
+      const { octokit, graphql } = octokitReturning([node()]);
 
-      expect(run).toHaveBeenCalledTimes(1);
-      expect(run.mock.calls[0]?.[0]).toContain(
-        'searchQuery=repo:MetaMask/core is:pr is:open draft:false author:app/dependabot',
-      );
+      await fetchDependabotPullRequests(octokit, 'MetaMask/core');
+
+      expect(graphql).toHaveBeenCalledTimes(1);
+      expect(graphql.mock.calls[0]?.[1]).toStrictEqual({
+        searchQuery:
+          'repo:MetaMask/core is:pr is:open draft:false author:app/dependabot',
+        endCursor: null,
+      });
     });
 
-    it('maps the PRs of every page', async () => {
-      const pullRequests = await fetchFrom(
+    it('follows the cursor to the next page and maps the PRs of every page', async () => {
+      const { octokit, graphql } = octokitReturning(
         [node({ number: 1 })],
         [node({ number: 2 })],
       );
 
+      const pullRequests = await fetchDependabotPullRequests(
+        octokit,
+        'MetaMask/core',
+      );
+
       expect(pullRequests.map(({ number }) => number)).toStrictEqual([1, 2]);
+      expect(graphql).toHaveBeenCalledTimes(2);
+      expect(graphql.mock.calls[1]?.[1]).toMatchObject({
+        endCursor: 'cursor-0',
+      });
+    });
+
+    it('maps a PR', async () => {
+      const pullRequests = await fetchFrom([node()]);
+
       expect(pullRequests[0]).toStrictEqual({
-        number: 1,
+        number: 7,
         title: 'Bump foo',
         url: 'https://github.com/MetaMask/example/pull/7',
         requestedTeams: [],
@@ -102,9 +130,7 @@ describe('github-api', () => {
       [null, 'unknown'],
     ])('maps the status %j to %s', async (statusCheckRollup, ciState) => {
       const pullRequests = await fetchFrom([
-        node({
-          commits: { nodes: [{ commit: { statusCheckRollup } }] },
-        }),
+        node({ commits: { nodes: [{ commit: { statusCheckRollup } }] } }),
       ]);
 
       expect(pullRequests[0]?.ciState).toBe(ciState);
