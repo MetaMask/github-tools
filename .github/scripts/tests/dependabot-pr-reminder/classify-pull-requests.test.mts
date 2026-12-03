@@ -10,9 +10,9 @@ describe('classify-pull-requests', () => {
     it('lists a PR under each requested team', () => {
       const pullRequest = pr({ requestedTeams: ['a', 'b'] });
 
-      const { byTeam } = classifyPullRequests([pullRequest], options);
+      const { byOwner } = classifyPullRequests([pullRequest], options);
 
-      expect(byTeam).toStrictEqual(
+      expect(byOwner).toStrictEqual(
         new Map([
           ['a', [pullRequest]],
           ['b', [pullRequest]],
@@ -23,33 +23,33 @@ describe('classify-pull-requests', () => {
     it('puts a PR with no team with the maintainer team', () => {
       const pullRequest = pr();
 
-      const { maintainer } = classifyPullRequests([pullRequest], options);
+      const { withNoOwners } = classifyPullRequests([pullRequest], options);
 
-      expect(maintainer.noTeam).toStrictEqual([pullRequest]);
+      expect(withNoOwners).toStrictEqual([pullRequest]);
     });
 
     it('keeps a PR with exactly the threshold under its teams', () => {
       const pullRequest = pr({ requestedTeams: ['a', 'b', 'c'] });
 
-      const { byTeam, maintainer } = classifyPullRequests(
+      const { byOwner, sharedByManyOwners } = classifyPullRequests(
         [pullRequest],
         options,
       );
 
-      expect([...byTeam.keys()]).toStrictEqual(['a', 'b', 'c']);
-      expect(maintainer.sharedByManyTeams).toStrictEqual([]);
+      expect([...byOwner.keys()]).toStrictEqual(['a', 'b', 'c']);
+      expect(sharedByManyOwners).toStrictEqual([]);
     });
 
     it('puts a PR with more teams than the threshold with the maintainer team', () => {
       const pullRequest = pr({ requestedTeams: ['a', 'b', 'c', 'd'] });
 
-      const { byTeam, maintainer } = classifyPullRequests(
+      const { byOwner, sharedByManyOwners } = classifyPullRequests(
         [pullRequest],
         options,
       );
 
-      expect(byTeam.size).toBe(0);
-      expect(maintainer.sharedByManyTeams).toStrictEqual([pullRequest]);
+      expect(byOwner.size).toBe(0);
+      expect(sharedByManyOwners).toStrictEqual([pullRequest]);
     });
 
     it('only counts the owner teams, ignoring case and repeats', () => {
@@ -57,33 +57,36 @@ describe('classify-pull-requests', () => {
         requestedTeams: ['a', 'A', 'b', 'x', 'y', 'z'],
       });
 
-      const { byTeam, maintainer } = classifyPullRequests([pullRequest], {
-        ...options,
-        ownerTeams: ['@MetaMask/a', 'b'],
-      });
+      const { byOwner, sharedByManyOwners } = classifyPullRequests(
+        [pullRequest],
+        {
+          ...options,
+          ownerTeams: ['@MetaMask/a', 'b'],
+        },
+      );
 
-      expect([...byTeam.keys()]).toStrictEqual(['a', 'b']);
-      expect(maintainer.sharedByManyTeams).toStrictEqual([]);
+      expect([...byOwner.keys()]).toStrictEqual(['a', 'b']);
+      expect(sharedByManyOwners).toStrictEqual([]);
     });
 
     it('puts a PR with the maintainer team when no owner team is left', () => {
       const pullRequest = pr({ requestedTeams: ['ui'] });
 
-      const { byTeam, maintainer } = classifyPullRequests([pullRequest], {
+      const { byOwner, withNoOwners } = classifyPullRequests([pullRequest], {
         ...options,
         ownerTeams: ['extension-platform'],
       });
 
-      expect(byTeam.size).toBe(0);
-      expect(maintainer.noTeam).toStrictEqual([pullRequest]);
+      expect(byOwner.size).toBe(0);
+      expect(withNoOwners).toStrictEqual([pullRequest]);
     });
 
     it('lists a team named like an object property', () => {
       const pullRequest = pr({ requestedTeams: ['constructor'] });
 
-      const { byTeam } = classifyPullRequests([pullRequest], options);
+      const { byOwner } = classifyPullRequests([pullRequest], options);
 
-      expect(byTeam.get('constructor')).toStrictEqual([pullRequest]);
+      expect(byOwner.get('constructor')).toStrictEqual([pullRequest]);
     });
   });
 });

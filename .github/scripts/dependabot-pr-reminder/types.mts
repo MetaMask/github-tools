@@ -16,17 +16,14 @@ export type PullRequest = {
 };
 
 /**
- * The PRs to remind about, grouped by who handles them.
+ * The PRs to remind about, grouped by who owns them.
  *
- * @property byTeam - The PRs each team owns, keyed by team slug.
- * @property maintainer - The PRs the maintainer team handles.
- * @property maintainer.sharedByManyTeams - The PRs with more teams than the shared team threshold.
- * @property maintainer.noTeam - The PRs with no team to own them.
+ * @property byOwner - The PRs each owner has, keyed by team slug.
+ * @property sharedByManyOwners - The PRs with more owners than the shared team threshold.
+ * @property withNoOwners - The PRs with no owner.
  */
-export type Reminder = {
-  byTeam: Map<string, PullRequest[]>;
-  maintainer: {
-    sharedByManyTeams: PullRequest[];
-    noTeam: PullRequest[];
-  };
+export type PullRequests = {
+  byOwner: Map<string, PullRequest[]>;
+  sharedByManyOwners: PullRequest[];
+  withNoOwners: PullRequest[];
 };

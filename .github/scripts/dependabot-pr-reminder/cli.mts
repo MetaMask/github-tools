@@ -42,7 +42,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  const reminder = classifyPullRequests(pullRequests, {
+  const grouped = classifyPullRequests(pullRequests, {
     ownerTeams: parseOwnerTeams(environment.OWNER_TEAMS),
     sharedTeamThreshold:
       parseSharedTeamThreshold(environment.SHARED_TEAM_THRESHOLD) ?? 5,
@@ -57,7 +57,7 @@ async function main(): Promise<void> {
     );
   }
 
-  const payload = buildSlackPayload(reminder, topology, {
+  const payload = buildSlackPayload(grouped, topology, {
     maintainerTeam,
     repository,
     guideUrl: environment.GUIDE_URL?.trim(),
