@@ -10,19 +10,17 @@ import type { Topology } from '../shared/topology.mts';
 import { describeUpdate } from './dependabot-title.mts';
 import type { PullRequest, Reminder } from './types.mts';
 
-/** A Slack block the reminder uses. */
+/**
+ * A Slack block the reminder uses: a text block, a header whose `text` is the
+ * heading, a context block whose `elements` are the small text, or a divider.
+ */
 type ReminderBlock =
   | SlackBlock
   | {
       type: 'header';
-      /** The heading text. */
       text: { type: 'plain_text'; text: string; emoji: true };
     }
-  | {
-      type: 'context';
-      /** The small text shown in the block. */
-      elements: { type: 'mrkdwn'; text: string }[];
-    }
+  | { type: 'context'; elements: { type: 'mrkdwn'; text: string }[] }
   | { type: 'divider' };
 
 const CI: Record<
