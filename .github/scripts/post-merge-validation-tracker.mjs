@@ -609,23 +609,20 @@ async function getCurrentPackageVersion(owner, repo) {
   }
 }
 
-function parseVersionFromPatch(patch) {
-  const lines = patch.split('\n');
+function parseRootPackageVersionFromPatch(patch) {
   let oldVersion = null;
   let newVersion = null;
 
-  for (const line of lines) {
-    if (line.startsWith('-') && line.includes('"version":')) {
-      const match = line.match(/"version":\s*"([^"]+)"/u);
-      if (match) {
-        oldVersion = match[1];
-      }
+  for (const line of patch.split('\n')) {
+    const match = line.match(/^([+-])  "version":\s*"([^"]+)"/u);
+    if (!match) {
+      continue;
     }
-    if (line.startsWith('+') && line.includes('"version":')) {
-      const match = line.match(/"version":\s*"([^"]+)"/u);
-      if (match) {
-        newVersion = match[1];
-      }
+
+    if (match[1] === '-') {
+      oldVersion = match[2];
+    } else {
+      newVersion = match[2];
     }
   }
 
@@ -774,7 +771,9 @@ async function findVersionBumpCommits(owner, repo, sinceDateISO) {
           (file) => file.filename === 'package.json',
         );
         if (packageJsonFile?.patch) {
-          const versionChange = parseVersionFromPatch(packageJsonFile.patch);
+          const versionChange = parseRootPackageVersionFromPatch(
+            packageJsonFile.patch,
+          );
           if (versionChange) {
             return {
               sha: commit.sha,
