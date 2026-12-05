@@ -614,7 +614,7 @@ function parseRootPackageVersionFromPatch(patch) {
   let newVersion = null;
 
   for (const line of patch.split('\n')) {
-    const match = line.match(/^([+-])  "version":\s*"([^"]+)"/u);
+    const match = line.match(/^([+-]) {2}"version":\s*"([^"]+)"/u);
     if (!match) {
       continue;
     }
