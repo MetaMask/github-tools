@@ -2,11 +2,8 @@ name: Remind Dependabot PRs
 
 # Posts a Slack message of open Dependabot PRs, grouped by owning team.
 #
-# The caller must be named `remind-dependabot-prs.yml` and grant `contents`,
-# `pull-requests`, `checks` and `statuses` read plus `id-token: write`. It also
-# needs the `default-branch` environment, a `TOKEN_EXCHANGE_URL` variable with a
-# policy allowing `contents: read` on MetaMask/MetaMask-planning, and the
-# `slack-webhook-url` secret.
+# The caller must grant `contents`, `pull-requests`, `checks` and `statuses`
+# read plus `id-token: write`, and pass the `slack-webhook-url` secret.
 #
 # The `@v1` refs below only resolve after a release. To try a branch first,
 # point them at it.
