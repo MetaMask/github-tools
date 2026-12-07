@@ -3,14 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { classifyPullRequests } from './classify-pull-requests.mts';
 import { pr } from './fixtures.mts';
 
-const options = { sharedTeamThreshold: 3 };
+const thresholdOf3 = { sharedTeamThreshold: 3 };
 
 describe('classify-pull-requests', () => {
   describe('classifyPullRequests', () => {
     it('lists a PR under each requested team', () => {
       const pullRequest = pr({ requestedTeams: ['a', 'b'] });
 
-      const { byOwner } = classifyPullRequests([pullRequest], options);
+      const { byOwner } = classifyPullRequests([pullRequest], thresholdOf3);
 
       expect(byOwner).toStrictEqual(
         new Map([
@@ -23,7 +23,10 @@ describe('classify-pull-requests', () => {
     it('puts a PR with no team with the maintainer team', () => {
       const pullRequest = pr();
 
-      const { withNoOwners } = classifyPullRequests([pullRequest], options);
+      const { withNoOwners } = classifyPullRequests(
+        [pullRequest],
+        thresholdOf3,
+      );
 
       expect(withNoOwners).toStrictEqual([pullRequest]);
     });
@@ -33,7 +36,7 @@ describe('classify-pull-requests', () => {
 
       const { byOwner, sharedByManyOwners } = classifyPullRequests(
         [pullRequest],
-        options,
+        thresholdOf3,
       );
 
       expect([...byOwner.keys()]).toStrictEqual(['a', 'b', 'c']);
@@ -45,7 +48,7 @@ describe('classify-pull-requests', () => {
 
       const { byOwner, sharedByManyOwners } = classifyPullRequests(
         [pullRequest],
-        options,
+        thresholdOf3,
       );
 
       expect(byOwner.size).toBe(0);
@@ -60,7 +63,7 @@ describe('classify-pull-requests', () => {
       const { byOwner, sharedByManyOwners } = classifyPullRequests(
         [pullRequest],
         {
-          ...options,
+          ...thresholdOf3,
           ownerTeams: ['@MetaMask/a', 'b'],
         },
       );
@@ -73,7 +76,7 @@ describe('classify-pull-requests', () => {
       const pullRequest = pr({ requestedTeams: ['ui'] });
 
       const { byOwner, withNoOwners } = classifyPullRequests([pullRequest], {
-        ...options,
+        ...thresholdOf3,
         ownerTeams: ['extension-platform'],
       });
 
@@ -84,7 +87,7 @@ describe('classify-pull-requests', () => {
     it('lists a team named like an object property', () => {
       const pullRequest = pr({ requestedTeams: ['constructor'] });
 
-      const { byOwner } = classifyPullRequests([pullRequest], options);
+      const { byOwner } = classifyPullRequests([pullRequest], thresholdOf3);
 
       expect(byOwner.get('constructor')).toStrictEqual([pullRequest]);
     });
