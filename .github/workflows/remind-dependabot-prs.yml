@@ -4,9 +4,6 @@ name: Remind Dependabot PRs
 #
 # The caller must grant `contents`, `pull-requests`, `checks` and `statuses`
 # read plus `id-token: write`, and pass the `slack-webhook-url` secret.
-#
-# The `@v1` refs below only resolve after a release. To try a branch first,
-# point them at it.
 
 on:
   workflow_call:
