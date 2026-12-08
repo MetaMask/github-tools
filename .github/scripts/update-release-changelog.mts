@@ -908,6 +908,66 @@ export function excludePrsCherryPickedOntoBaseline({
 }
 
 /**
+ * Removes the entries of PRs that an earlier release's section already lists.
+ * A section kept from an earlier run, or from the release branch, can still
+ * hold entries that a later change moved to an earlier release, such as a
+ * sync of the stable branch. Keeping them would list the PR in two releases.
+ * An entry is removed only when all its PRs are listed earlier.
+ *
+ * @param options0 - The options.
+ * @param options0.changelog - The full changelog, without releases newer than
+ * the target.
+ * @param options0.section - The section to clean.
+ * @param options0.version - The version whose section is cleaned; its own
+ * section in the changelog does not count as earlier.
+ * @param options0.repositoryUrl - The repository's GitHub URL, so its long PR
+ * links count as references.
+ * @returns The cleaned section, and the PRs removed from it.
+ */
+export function removeEntriesListedInOlderReleases({
+  changelog,
+  section,
+  version,
+  repositoryUrl,
+}: {
+  changelog: string;
+  section: string;
+  version: string;
+  repositoryUrl: string;
+}): { section: string; removedPrNumbers: string[] } {
+  // PR numbers are only read from the short `(#123)` form.
+  const shortSection = normalizeRepositoryPrLinks(section, repositoryUrl);
+  const sectionPrNumbers = new Set(getPrNumbers(shortSection));
+  const listedEarlier = new Set<string>();
+  let currentVersion: string | undefined;
+  for (const line of splitLines(
+    normalizeRepositoryPrLinks(changelog, repositoryUrl),
+  )) {
+    const headingVersion = parseReleaseHeadingVersion(line);
+    if (headingVersion) {
+      currentVersion = headingVersion;
+    } else if (currentVersion && currentVersion !== version) {
+      for (const prNumber of getPrNumbers(line)) {
+        if (sectionPrNumbers.has(prNumber)) {
+          listedEarlier.add(prNumber);
+        }
+      }
+    }
+  }
+  const updatedSection = removeReleaseEntries({
+    section: shortSection,
+    prNumbers: listedEarlier,
+  });
+  const remaining = new Set(getPrNumbers(updatedSection));
+  return {
+    section: updatedSection === shortSection ? section : updatedSection,
+    removedPrNumbers: [...listedEarlier].filter(
+      (prNumber) => !remaining.has(prNumber),
+    ),
+  };
+}
+
+/**
  * Groups the top-level entries of each released version's section.
  *
  * @param changelog - The changelog text.
@@ -2157,7 +2217,7 @@ function main(): void {
       authorEmail,
       commits: getChangelogBranchCommits(changelogBranch, releaseBranch),
     });
-  const preservedReviewedSection = regenerateWholeSection
+  const reviewedSectionToPreserve = regenerateWholeSection
     ? undefined
     : reviewedCurrentReleaseSection;
 
@@ -2196,6 +2256,41 @@ function main(): void {
         getDroppedEntriesWarning(version, droppedEntries).replace(/^> /u, ''),
       );
     }
+  }
+  // The kept sections must not bring back entries that moved to an earlier
+  // release.
+  const restoredChangelog = readChangelog();
+  const removedFromKept = new Set<string>();
+  const dropEntriesListedEarlier = (
+    section: string | undefined,
+  ): string | undefined => {
+    if (!section) {
+      return section;
+    }
+    const cleaned = removeEntriesListedInOlderReleases({
+      changelog: restoredChangelog,
+      section,
+      version,
+      repositoryUrl,
+    });
+    cleaned.removedPrNumbers.forEach((prNumber) =>
+      removedFromKept.add(prNumber),
+    );
+    return cleaned.section;
+  };
+  const preservedReviewedSection = dropEntriesListedEarlier(
+    reviewedSectionToPreserve,
+  );
+  const existingSectionToPreserve = dropEntriesListedEarlier(
+    existingTargetReleaseSection,
+  );
+  if (removedFromKept.size > 0) {
+    const prList = [...removedFromKept]
+      .map((prNumber) => `#${prNumber}`)
+      .join(', ');
+    console.log(
+      `Dropping entries already listed under an earlier release: ${prList}.`,
+    );
   }
   if (preservedReviewedSection) {
     writeChangelog(
@@ -2269,7 +2364,7 @@ function main(): void {
   // Lines already on the release branch, or reviewed in the open changelog PR,
   // are never reworded; only newly generated PRs go to the proofreader.
   const preservedSection =
-    preservedReviewedSection ?? existingTargetReleaseSection;
+    preservedReviewedSection ?? existingSectionToPreserve;
   const generatedSection = readCurrentReleaseSection();
   // A PR the last run generated but the reviewer removed stays removed.
   const generatedThrough = preservedReviewedSection
