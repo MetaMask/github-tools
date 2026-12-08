@@ -968,6 +968,67 @@ export function removeEntriesListedInOlderReleases({
 }
 
 /**
+ * Cleans the sections the updater keeps, the reviewed one and the one already
+ * on the release branch, and logs the PRs it removes.
+ *
+ * @param options0 - The options.
+ * @param options0.changelog - The restored changelog, without releases newer
+ * than the target.
+ * @param options0.reviewedSection - The reviewed section from the open
+ * changelog PR, if any.
+ * @param options0.existingSection - The section already on the release
+ * branch, if any.
+ * @param options0.version - The version being released.
+ * @param options0.repositoryUrl - The repository's GitHub URL.
+ * @returns The cleaned sections.
+ */
+export function removeEntriesListedEarlierFromKeptSections({
+  changelog,
+  reviewedSection,
+  existingSection,
+  version,
+  repositoryUrl,
+}: {
+  changelog: string;
+  reviewedSection: string | undefined;
+  existingSection: string | undefined;
+  version: string;
+  repositoryUrl: string;
+}): {
+  reviewedSection: string | undefined;
+  existingSection: string | undefined;
+} {
+  const removedPrNumbers = new Set<string>();
+  const [cleanedReviewed, cleanedExisting] = [
+    reviewedSection,
+    existingSection,
+  ].map((section) => {
+    if (!section) {
+      return section;
+    }
+    const cleaned = removeEntriesListedInOlderReleases({
+      changelog,
+      section,
+      version,
+      repositoryUrl,
+    });
+    cleaned.removedPrNumbers.forEach((prNumber) =>
+      removedPrNumbers.add(prNumber),
+    );
+    return cleaned.section;
+  });
+  if (removedPrNumbers.size > 0) {
+    const prList = [...removedPrNumbers]
+      .map((prNumber) => `#${prNumber}`)
+      .join(', ');
+    console.log(
+      `Dropping entries already listed under an earlier release: ${prList}.`,
+    );
+  }
+  return { reviewedSection: cleanedReviewed, existingSection: cleanedExisting };
+}
+
+/**
  * Groups the top-level entries of each released version's section.
  *
  * @param changelog - The changelog text.
@@ -2259,39 +2320,16 @@ function main(): void {
   }
   // The kept sections must not bring back entries that moved to an earlier
   // release.
-  const restoredChangelog = readChangelog();
-  const removedFromKept = new Set<string>();
-  const dropEntriesListedEarlier = (
-    section: string | undefined,
-  ): string | undefined => {
-    if (!section) {
-      return section;
-    }
-    const cleaned = removeEntriesListedInOlderReleases({
-      changelog: restoredChangelog,
-      section,
-      version,
-      repositoryUrl,
-    });
-    cleaned.removedPrNumbers.forEach((prNumber) =>
-      removedFromKept.add(prNumber),
-    );
-    return cleaned.section;
-  };
-  const preservedReviewedSection = dropEntriesListedEarlier(
-    reviewedSectionToPreserve,
-  );
-  const existingSectionToPreserve = dropEntriesListedEarlier(
-    existingTargetReleaseSection,
-  );
-  if (removedFromKept.size > 0) {
-    const prList = [...removedFromKept]
-      .map((prNumber) => `#${prNumber}`)
-      .join(', ');
-    console.log(
-      `Dropping entries already listed under an earlier release: ${prList}.`,
-    );
-  }
+  const {
+    reviewedSection: preservedReviewedSection,
+    existingSection: existingSectionToPreserve,
+  } = removeEntriesListedEarlierFromKeptSections({
+    changelog: readChangelog(),
+    reviewedSection: reviewedSectionToPreserve,
+    existingSection: existingTargetReleaseSection,
+    version,
+    repositoryUrl,
+  });
   if (preservedReviewedSection) {
     writeChangelog(
       mergeCurrentReleaseSection({

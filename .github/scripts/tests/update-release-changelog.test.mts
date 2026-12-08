@@ -29,6 +29,7 @@ import {
   isUntouchedUnproofreadChangelogPr,
   parseUpdateChangelogArguments,
   refreshGeneratedWarnings,
+  removeEntriesListedEarlierFromKeptSections,
   removeEntriesListedInOlderReleases,
   shouldKeepChangelogPrPresentation,
   validateGeneratedReleaseSection,
@@ -1171,6 +1172,27 @@ describe('update-release-changelog', () => {
       expect(result.removedPrNumbers).toStrictEqual(['10']);
       expect(result.section).toContain('- Fixed b (#11)');
       expect(result.section).not.toContain('#10');
+    });
+
+    it('cleans both kept sections and logs the removed PRs', () => {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      try {
+        const result = removeEntriesListedEarlierFromKeptSections({
+          changelog,
+          reviewedSection: section,
+          existingSection: undefined,
+          version: '8.23.0',
+          repositoryUrl,
+        });
+
+        expect(result.existingSection).toBeUndefined();
+        expect(result.reviewedSection).not.toContain('- Fixed a (#10)');
+        expect(log).toHaveBeenCalledWith(
+          'Dropping entries already listed under an earlier release: #10.',
+        );
+      } finally {
+        log.mockRestore();
+      }
     });
 
     it('ignores the target version own section', () => {
