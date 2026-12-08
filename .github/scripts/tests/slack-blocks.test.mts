@@ -3,13 +3,13 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_SECTION_LENGTH,
   escapeAndTruncate,
-  escapeSlack,
+  escapeForSlack,
 } from '../shared/slack-blocks.mts';
 
 describe('slack-blocks', () => {
-  describe('escapeSlack', () => {
+  describe('escapeForSlack', () => {
     it('escapes &, < and >', () => {
-      const escaped = escapeSlack('a <b> & c');
+      const escaped = escapeForSlack('a <b> & c');
 
       expect(escaped).toBe('a &lt;b&gt; &amp; c');
     });

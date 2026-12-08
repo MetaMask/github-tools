@@ -15,12 +15,13 @@ export type SlackBlock = {
 export const MAX_SECTION_LENGTH = 2800;
 
 /**
- * Escapes the characters Slack treats as markup.
+ * Escapes text so it can be safely used in Slack. Slack treats `&`, `<` and `>`
+ * as markup.
  *
  * @param text - The text to escape.
  * @returns The escaped text.
  */
-export function escapeSlack(text: string): string {
+export function escapeForSlack(text: string): string {
   return text
     .replace(/&/gu, '&amp;')
     .replace(/</gu, '&lt;')
@@ -40,13 +41,13 @@ export function escapeAndTruncate(text: string, maxLength: number): string {
   if (maxLength <= 0) {
     return '';
   }
-  const escaped = escapeSlack(text);
+  const escaped = escapeForSlack(text);
   if (escaped.length <= maxLength) {
     return escaped;
   }
   let result = '';
   for (const character of text) {
-    const next = escapeSlack(character);
+    const next = escapeForSlack(character);
     if (result.length + next.length > maxLength - 1) {
       break;
     }
@@ -55,6 +56,12 @@ export function escapeAndTruncate(text: string, maxLength: number): string {
   return `${result}…`;
 }
 
-export function section(text: string): SlackBlock {
+/**
+ * Builds a Slack section block.
+ *
+ * @param text - The text to put in the section.
+ * @returns The section block.
+ */
+export function buildSection(text: string): SlackBlock {
   return { type: 'section', text: { type: 'mrkdwn', text } };
 }
