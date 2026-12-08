@@ -29,6 +29,8 @@ import {
   isUntouchedUnproofreadChangelogPr,
   parseUpdateChangelogArguments,
   refreshGeneratedWarnings,
+  removeEntriesListedEarlierFromKeptSections,
+  removeEntriesListedInOlderReleases,
   shouldKeepChangelogPrPresentation,
   validateGeneratedReleaseSection,
   writeFailedProofreadingReport,
@@ -1095,6 +1097,129 @@ describe('update-release-changelog', () => {
         unlistedCherryPicks,
       }),
     ).toBeUndefined();
+  });
+
+  describe('removeEntriesListedInOlderReleases', () => {
+    const repositoryUrl = 'https://github.com/MetaMask/metamask-mobile';
+    const changelog = [
+      '# Changelog',
+      '',
+      '## [Unreleased]',
+      '',
+      '## [8.23.0]',
+      '',
+      '### Fixed',
+      '',
+      '- Fixed a (#10)',
+      '- Fixed b (#11)',
+      '',
+      '## [8.22.0]',
+      '',
+      '### Fixed',
+      '',
+      '- Fixed a (#10)',
+      '- Fixed older ([#12](https://github.com/MetaMask/metamask-mobile/pull/12))',
+      '',
+    ].join('\n');
+    const section = [
+      '## [8.23.0]',
+      '',
+      '### Fixed',
+      '',
+      '- Fixed a (#10)',
+      '- Fixed b (#11)',
+      '- Fixed older again (#12)',
+      '- Fixed both (#11, #12)',
+    ].join('\n');
+
+    it('removes entries an older release already lists', () => {
+      const result = removeEntriesListedInOlderReleases({
+        changelog,
+        section,
+        version: '8.23.0',
+        repositoryUrl,
+      });
+
+      expect(result.removedPrNumbers).toStrictEqual(['10']);
+      expect(result.section).toBe(
+        [
+          '## [8.23.0]',
+          '',
+          '### Fixed',
+          '',
+          '- Fixed b (#11)',
+          '- Fixed both (#11, #12)',
+        ].join('\n'),
+      );
+    });
+
+    it('reads PRs from long links in the kept section', () => {
+      const longLinkSection = [
+        '## [8.23.0]',
+        '',
+        '### Fixed',
+        '',
+        '- Fixed a ([#10](https://github.com/MetaMask/metamask-mobile/pull/10))',
+        '- Fixed b ([#11](https://github.com/MetaMask/metamask-mobile/pull/11))',
+      ].join('\n');
+      const result = removeEntriesListedInOlderReleases({
+        changelog,
+        section: longLinkSection,
+        version: '8.23.0',
+        repositoryUrl,
+      });
+
+      expect(result.removedPrNumbers).toStrictEqual(['10']);
+      expect(result.section).toContain('- Fixed b (#11)');
+      expect(result.section).not.toContain('#10');
+    });
+
+    it('cleans both kept sections and logs the removed PRs', () => {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      try {
+        const result = removeEntriesListedEarlierFromKeptSections({
+          changelog,
+          reviewedSection: section,
+          existingSection: undefined,
+          version: '8.23.0',
+          repositoryUrl,
+        });
+
+        expect(result.existingSection).toBeUndefined();
+        expect(result.reviewedSection).not.toContain('- Fixed a (#10)');
+        expect(log).toHaveBeenCalledWith(
+          'Dropping entries already listed under an earlier release: #10.',
+        );
+      } finally {
+        log.mockRestore();
+      }
+    });
+
+    it('ignores the target version own section', () => {
+      const result = removeEntriesListedInOlderReleases({
+        changelog,
+        section: '## [8.23.0]\n\n### Fixed\n\n- Fixed b (#11)',
+        version: '8.23.0',
+        repositoryUrl,
+      });
+
+      expect(result.removedPrNumbers).toStrictEqual([]);
+    });
+
+    it('returns the section unchanged when nothing overlaps', () => {
+      const unrelated = '## [8.23.0]\n\n### Fixed\n\n- Fixed z (#99)';
+      const result = removeEntriesListedInOlderReleases({
+        changelog,
+        section: unrelated,
+        version: '8.23.0',
+        repositoryUrl,
+      });
+
+      expect(result).toStrictEqual({
+        section: unrelated,
+        removedPrNumbers: [],
+      });
+    });
   });
 
   const EXCLUSION_SECTION = [

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Stop the `update-release-changelog` action from restoring entries that an earlier release already lists ([#358](https://github.com/MetaMask/github-tools/pull/358))
+  - A reviewed section kept from the open changelog PR, or the section already on the release branch, could still list PRs that a sync later moved to an earlier release, so they appeared under two versions. Those entries are now dropped when the section is restored.
+
 ## [1.30.0]
 
 ### Changed
