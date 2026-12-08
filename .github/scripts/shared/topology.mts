@@ -3,20 +3,27 @@ import {
   nullable,
   optional,
   record,
+  refine,
   string,
   type,
 } from '@metamask/superstruct';
 import type { Infer } from '@metamask/superstruct';
 import type { Octokit } from 'octokit';
 
-const TopologyStruct = record(
-  string(),
-  nullable(
-    type({
-      githubHandle: optional(string()),
-      slackHandle: optional(type({ team: optional(string()) })),
-    }),
+// A superstruct `record` also accepts an array, so rule it out explicitly.
+const TopologyStruct = refine(
+  record(
+    string(),
+    nullable(
+      type({
+        githubHandle: optional(string()),
+        slackHandle: optional(type({ team: optional(string()) })),
+      }),
+    ),
   ),
+  'topology',
+  (value) =>
+    !Array.isArray(value) || 'Expected an object of teams, got an array',
 );
 
 /**
@@ -37,12 +44,7 @@ export type Topology = Infer<typeof TopologyStruct>;
  */
 export function parseTopology(text: string): Topology {
   try {
-    const parsed: unknown = JSON.parse(text);
-    // A superstruct `record` also accepts an array, so rule it out here.
-    if (Array.isArray(parsed)) {
-      throw new Error('expected an object of teams, but received an array');
-    }
-    return create(parsed, TopologyStruct);
+    return create(JSON.parse(text), TopologyStruct);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`topology.json is invalid: ${message}`);

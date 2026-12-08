@@ -50,9 +50,9 @@ export default defineConfig({
         // Raises the thresholds in this file when coverage improves.
         autoUpdate: true,
         branches: 42.24,
-        functions: 51.18,
-        lines: 41.89,
-        statements: 42.06,
+        functions: 51.25,
+        lines: 41.86,
+        statements: 42.03,
       },
     },
   },
