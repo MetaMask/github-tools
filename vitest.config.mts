@@ -49,10 +49,10 @@ export default defineConfig({
       thresholds: {
         // Raises the thresholds in this file when coverage improves.
         autoUpdate: true,
-        branches: 43.78,
-        functions: 54,
-        lines: 43.34,
-        statements: 43.53,
+        branches: 44.07,
+        functions: 54.41,
+        lines: 43.73,
+        statements: 43.92,
       },
     },
   },
