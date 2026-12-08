@@ -10,7 +10,6 @@ import {
 import type { Infer } from '@metamask/superstruct';
 import type { Octokit } from 'octokit';
 
-// A superstruct `record` also accepts an array, so rule it out explicitly.
 const TopologyStruct = refine(
   record(
     string(),
