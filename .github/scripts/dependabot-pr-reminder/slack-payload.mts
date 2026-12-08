@@ -1,11 +1,11 @@
 import {
   MAX_SECTION_LENGTH,
   escapeAndTruncate,
-  escapeSlack,
-  section,
+  escapeForSlack,
+  buildSection,
 } from '../shared/slack-blocks.mts';
 import type { SlackBlock } from '../shared/slack-blocks.mts';
-import { getSlackHandle, normalizeTeamSlug } from '../shared/topology.mts';
+import { getTeamSlackHandle, normalizeTeamSlug } from '../shared/topology.mts';
 import type { Topology } from '../shared/topology.mts';
 import { describeUpdate } from './dependabot-title.mts';
 import type { PullRequest, PullRequests } from './types.mts';
@@ -111,7 +111,9 @@ function packItems(heading: string, items: string[]): ReminderBlock[] {
       length = item.length;
     }
   }
-  return chunks.map((chunk) => section(`${heading}\n${chunk.join('\n\n')}`));
+  return chunks.map((chunk) =>
+    buildSection(`${heading}\n${chunk.join('\n\n')}`),
+  );
 }
 
 /**
@@ -129,12 +131,12 @@ function createTagger(topology: Topology): {
   const tags: Tags = (teams) =>
     teams
       .map((team) => {
-        const handle = getSlackHandle(topology, team);
+        const handle = getTeamSlackHandle(topology, team);
         if (!handle) {
-          return escapeSlack(team);
+          return escapeForSlack(team);
         }
-        mentions.add(escapeSlack(handle));
-        return escapeSlack(handle);
+        mentions.add(escapeForSlack(handle));
+        return escapeForSlack(handle);
       })
       .join(' ');
   return { tags, mentions };
@@ -293,7 +295,7 @@ function buildNoteSection({
       `The reminder note is too long with its team tags and guide link: ${text.length} characters, the limit is ${MAX_SECTION_LENGTH}`,
     );
   }
-  return section(text);
+  return buildSection(text);
 }
 
 /**
@@ -359,7 +361,7 @@ export function buildSlackPayload(
       },
       context(
         [
-          link(`https://github.com/${repository}`, escapeSlack(repository)),
+          link(`https://github.com/${repository}`, escapeForSlack(repository)),
           `*${all.length}* open`,
           ...countByCiState(all),
         ].join(' · '),

@@ -1,4 +1,4 @@
-import { escapeSlack } from '../shared/slack-blocks.mts';
+import { escapeForSlack } from '../shared/slack-blocks.mts';
 
 /**
  * Matches `chore(deps-dev): bump foo from 1.0.0 to 2.0.0` and
@@ -16,7 +16,7 @@ const GROUP = new RegExp(
 );
 
 const code = (value: string): string =>
-  `\`${escapeSlack(value).replaceAll('`', "'")}\``;
+  `\`${escapeForSlack(value).replaceAll('`', "'")}\``;
 
 /**
  * Shortens a Dependabot title to `foo 1.0.0 → 2.0.0`.
@@ -27,7 +27,7 @@ const code = (value: string): string =>
 export function describeUpdate(title: string): string | undefined {
   const [, scope, name, from, to] = PACKAGE.exec(title.trim()) ?? [];
   if (name && from && to) {
-    return `${code(name)} ${escapeSlack(from)} → ${escapeSlack(to)}${scope?.includes('dev') ? ' (dev)' : ''}`;
+    return `${code(name)} ${escapeForSlack(from)} → ${escapeForSlack(to)}${scope?.includes('dev') ? ' (dev)' : ''}`;
   }
 
   const [, , group, count] = GROUP.exec(title.trim()) ?? [];
