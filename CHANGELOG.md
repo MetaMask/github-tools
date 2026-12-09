@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.31.0]
+
+### Uncategorized
+
+- feat: add reusable workflow to remind teams about open Dependabot PRs ([#305](https://github.com/MetaMask/github-tools/pull/305))
+- feat: add shared gh, topology and Slack block helpers for workflow scripts ([#338](https://github.com/MetaMask/github-tools/pull/338))
+- chore: fix package version method ([#357](https://github.com/MetaMask/github-tools/pull/357))
+
 ### Fixed
 
 - Stop the `update-release-changelog` action from restoring entries that an earlier release already lists ([#358](https://github.com/MetaMask/github-tools/pull/358))
@@ -404,7 +412,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Some inputs were renamed for consistency across actions.
 - Bump `actions/checkout` and `actions/setup-node` to `v6` ([#173](https://github.com/MetaMask/github-tools/pull/173))
 
-[Unreleased]: https://github.com/MetaMask/github-tools/compare/v1.30.0...HEAD
+[Unreleased]: https://github.com/MetaMask/github-tools/compare/v1.31.0...HEAD
+[1.31.0]: https://github.com/MetaMask/github-tools/compare/v1.30.0...v1.31.0
 [1.30.0]: https://github.com/MetaMask/github-tools/compare/v1.29.0...v1.30.0
 [1.29.0]: https://github.com/MetaMask/github-tools/compare/v1.28.0...v1.29.0
 [1.28.0]: https://github.com/MetaMask/github-tools/compare/v1.27.0...v1.28.0
