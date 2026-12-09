@@ -1,12 +1,15 @@
 name: Remind Dependabot PRs
-description: 'Builds a Slack payload listing open Dependabot PRs grouped by owning team.'
+description: 'Posts a Slack message listing open Dependabot PRs grouped by owning team. Note: Using this action requires the "id-token: write" permission, plus "contents", "pull-requests", "checks" and "statuses" read, to be set for the GitHub Actions workflow job.'
 
 inputs:
   github-token:
     description: 'Token used to read the pull requests of this repository.'
     required: true
-  planning-token:
-    description: 'Token with read access to MetaMask/MetaMask-planning (for topology.json).'
+  token-exchange-url:
+    description: 'The URL to exchange the OIDC token for an access token that reads MetaMask/MetaMask-planning (for topology.json).'
+    required: true
+  slack-webhook-url:
+    description: 'Slack incoming webhook URL to post the reminder to.'
     required: true
   owner-teams:
     description: 'Comma-separated list of team slugs that own the invoking repository. May be empty.'
@@ -28,17 +31,18 @@ inputs:
     required: false
     default: ''
 
-outputs:
-  has-prs:
-    description: '"true" when there are open Dependabot PRs to report, otherwise "false".'
-    value: ${{ steps.reminder.outputs.has-prs }}
-  payload-path:
-    description: 'Path to the JSON file containing the Slack payload.'
-    value: ${{ steps.reminder.outputs.payload-path }}
-
 runs:
   using: composite
   steps:
+    - name: Get planning token
+      id: planning-token
+      uses: MetaMask/github-tools/.github/actions/get-token@v1
+      with:
+        token-exchange-url: ${{ inputs.token-exchange-url }}
+        target-repository: MetaMask/MetaMask-planning
+        permissions: |
+          contents: read
+
     # Corepack resolves Yarn from the working directory, so install from the
     # github-tools root to use its own pinned Yarn and lockfile.
     - name: Install github-tools dependencies
@@ -55,7 +59,7 @@ runs:
       env:
         GITHUB_REPOSITORY: ${{ github.repository }}
         GH_TOKEN: ${{ inputs.github-token }}
-        PLANNING_TOKEN: ${{ inputs.planning-token }}
+        PLANNING_TOKEN: ${{ steps.planning-token.outputs.token }}
         OWNER_TEAMS: ${{ inputs.owner-teams }}
         MAINTAINER_TEAM: ${{ inputs.maintainer-team }}
         SHARED_TEAM_THRESHOLD: ${{ inputs.shared-team-threshold }}
@@ -64,3 +68,12 @@ runs:
       run: |
         set -euo pipefail
         node "$GITHUB_ACTION_PATH/../../scripts/dependabot-pr-reminder/cli.mts"
+
+    - name: Send Slack notification
+      if: steps.reminder.outputs.has-prs == 'true'
+      uses: slackapi/slack-github-action@af78098f536edbc4de71162a307590698245be95 # v3.0.1
+      with:
+        webhook: ${{ inputs.slack-webhook-url }}
+        webhook-type: incoming-webhook
+        errors: true
+        payload-file-path: ${{ steps.reminder.outputs.payload-path }}
