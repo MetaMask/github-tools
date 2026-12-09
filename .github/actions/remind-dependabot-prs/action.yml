@@ -1,5 +1,5 @@
 name: Remind Dependabot PRs
-description: 'Builds a Slack payload listing open Dependabot PRs grouped by owning team.'
+description: 'Builds a Slack payload listing open Dependabot PRs grouped by owning team. Needs Node 22.18 or newer on the runner, as ubuntu-latest has.'
 
 inputs:
   github-token:
@@ -39,12 +39,6 @@ outputs:
 runs:
   using: composite
   steps:
-    # The script is a .mts file, which requires Node 22.18+ to run directly.
-    - name: Set up Node
-      uses: actions/setup-node@v6
-      with:
-        node-version: '24'
-
     # Corepack resolves Yarn from the working directory, so install from the
     # github-tools root to use its own pinned Yarn and lockfile.
     - name: Install github-tools dependencies
