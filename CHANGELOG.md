@@ -9,11 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.31.0]
 
-### Uncategorized
+### Added
 
-- feat: add reusable workflow to remind teams about open Dependabot PRs ([#305](https://github.com/MetaMask/github-tools/pull/305))
-- feat: add shared gh, topology and Slack block helpers for workflow scripts ([#338](https://github.com/MetaMask/github-tools/pull/338))
-- chore: fix package version method ([#357](https://github.com/MetaMask/github-tools/pull/357))
+- Add the `send-dependabot-pr-reminders` action, which posts a weekly Slack reminder listing the open Dependabot PRs of a repository, grouped by team ([#305](https://github.com/MetaMask/github-tools/pull/305))
+  - It reads `topology.json` from `MetaMask/MetaMask-planning` to tag each team's Slack user group, so the calling repository needs a token-exchange grant for that read.
+  - A PR requested from more than `shared-team-threshold` teams (default `5`) is listed under the team named by the `maintainer-team` input, which also looks after PRs with no team requested.
+- Add shared helpers for workflow scripts: a retrying Octokit client, a validated `topology.json` parser and team Slack handle lookup, and Slack block builders that escape and truncate text ([#338](https://github.com/MetaMask/github-tools/pull/338))
 
 ### Fixed
 
