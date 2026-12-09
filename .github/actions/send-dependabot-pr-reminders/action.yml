@@ -1,4 +1,4 @@
-name: Remind Dependabot PRs
+name: Send Dependabot PR Reminders
 description: 'Posts a Slack message listing open Dependabot PRs grouped by owning team. Note: Using this action requires the "id-token: write" permission, plus "contents", "pull-requests", "checks" and "statuses" read, to be set for the GitHub Actions workflow job.'
 
 inputs:
@@ -67,7 +67,7 @@ runs:
         REMINDER_NOTE: ${{ inputs.reminder-note }}
       run: |
         set -euo pipefail
-        node "$GITHUB_ACTION_PATH/../../scripts/dependabot-pr-reminder/cli.mts"
+        node "$GITHUB_ACTION_PATH/../../scripts/create-dependabot-pr-reminder/cli.mts"
 
     - name: Send Slack notification
       if: steps.reminder.outputs.has-prs == 'true'
