@@ -11,7 +11,7 @@ import { parseOwnerTeams, parseSharedTeamThreshold } from './teams.mts';
 
 /**
  * Builds the Slack payload for the open Dependabot PRs and writes it, with the
- * step outputs, for the workflow to post.
+ * step outputs, for the action to post.
  */
 async function main(): Promise<void> {
   const environment = process.env;
