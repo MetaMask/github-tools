@@ -1,5 +1,5 @@
 name: Remind Dependabot PRs
-description: 'Builds a Slack payload listing open Dependabot PRs grouped by owning team. Needs Node 22.18 or newer on the runner, as ubuntu-latest has.'
+description: 'Builds a Slack payload listing open Dependabot PRs grouped by owning team.'
 
 inputs:
   github-token:
