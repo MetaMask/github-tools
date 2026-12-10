@@ -1,5 +1,5 @@
 name: Send Dependabot PR Reminders
-description: 'Posts a Slack message listing open Dependabot PRs grouped by owning team. Note: Using this action requires the "id-token: write" permission to be set for the GitHub Actions workflow job. The calling repository also needs a token exchange policy that grants "checks", "members", "pull_requests" and "statuses" read.'
+description: 'Posts a Slack message listing open Dependabot PRs grouped by owning team. Note: Using this action requires the "id-token: write" permission, plus "contents", "pull-requests", "checks" and "statuses" read, to be set for the GitHub Actions workflow job. The calling repository also needs a token exchange policy that grants "members" and "pull_requests" read.'
 
 inputs:
   token-exchange-url:
@@ -31,16 +31,14 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Get repository token
-      id: repository-token
+    - name: Get teams token
+      id: teams-token
       uses: MetaMask/github-tools/.github/actions/get-token@v1
       with:
         token-exchange-url: ${{ inputs.token-exchange-url }}
         permissions: |
-          checks: read
           members: read
           pull_requests: read
-          statuses: read
 
     - name: Get planning token
       id: planning-token
@@ -66,7 +64,8 @@ runs:
       shell: bash
       env:
         GITHUB_REPOSITORY: ${{ github.repository }}
-        GH_TOKEN: ${{ steps.repository-token.outputs.token }}
+        GH_TOKEN: ${{ github.token }}
+        TEAMS_TOKEN: ${{ steps.teams-token.outputs.token }}
         PLANNING_TOKEN: ${{ steps.planning-token.outputs.token }}
         OWNER_TEAMS: ${{ inputs.owner-teams }}
         MAINTAINER_TEAM: ${{ inputs.maintainer-team }}

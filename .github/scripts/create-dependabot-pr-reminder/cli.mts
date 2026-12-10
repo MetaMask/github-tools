@@ -18,22 +18,25 @@ async function main(): Promise<void> {
   const repository = environment.GITHUB_REPOSITORY;
   const maintainerTeam = environment.MAINTAINER_TEAM;
   const githubToken = environment.GH_TOKEN;
+  const teamsToken = environment.TEAMS_TOKEN;
   const planningToken = environment.PLANNING_TOKEN;
   const outputPath = environment.GITHUB_OUTPUT;
   if (
     !repository ||
     !maintainerTeam ||
     !githubToken ||
+    !teamsToken ||
     !planningToken ||
     !outputPath
   ) {
     throw new Error(
-      'GITHUB_REPOSITORY, MAINTAINER_TEAM, GH_TOKEN, PLANNING_TOKEN and GITHUB_OUTPUT are required',
+      'GITHUB_REPOSITORY, MAINTAINER_TEAM, GH_TOKEN, TEAMS_TOKEN, PLANNING_TOKEN and GITHUB_OUTPUT are required',
     );
   }
 
   const pullRequests = await fetchDependabotPullRequests(
     createOctokit(githubToken),
+    createOctokit(teamsToken),
     repository,
   );
   if (pullRequests.length === 0) {

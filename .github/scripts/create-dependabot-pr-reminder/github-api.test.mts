@@ -9,14 +9,16 @@ type Node = {
   number: number;
   title: string;
   url: string;
-  reviewRequests: {
-    nodes: {
-      requestedReviewer: { __typename: string; slug?: string } | null;
-    }[];
-  };
   commits: {
     nodes: { commit: { statusCheckRollup: { state: string } | null } }[];
   };
+};
+
+type Reviewer = { __typename: string; slug?: string } | null;
+
+type ReviewNode = {
+  number: number;
+  reviewRequests: { nodes: { requestedReviewer: Reviewer }[] };
 };
 
 function node(overrides: Partial<Node> = {}): Node {
@@ -24,15 +26,23 @@ function node(overrides: Partial<Node> = {}): Node {
     number: 7,
     title: 'Bump foo',
     url: 'https://github.com/MetaMask/example/pull/7',
-    reviewRequests: { nodes: [] },
     commits: { nodes: [{ commit: { statusCheckRollup: null } }] },
     ...overrides,
   };
 }
 
+function reviewNode(number: number, reviewers: Reviewer[]): ReviewNode {
+  return {
+    number,
+    reviewRequests: {
+      nodes: reviewers.map((requestedReviewer) => ({ requestedReviewer })),
+    },
+  };
+}
+
 type Paginate = (query: string, variables: object) => Promise<unknown>;
 
-function octokitReturning(nodes: Node[]): {
+function clientReturning(nodes: object[]): {
   octokit: Octokit;
   paginate: Mock<Paginate>;
 } {
@@ -42,24 +52,54 @@ function octokitReturning(nodes: Node[]): {
   return { octokit: { graphql: { paginate } } as unknown as Octokit, paginate };
 }
 
-async function fetchFrom(nodes: Node[]): Promise<PullRequest[]> {
+async function fetchFrom(
+  nodes: Node[],
+  reviewNodes: ReviewNode[] = [],
+): Promise<PullRequest[]> {
   return await fetchDependabotPullRequests(
-    octokitReturning(nodes).octokit,
+    clientReturning(nodes).octokit,
+    clientReturning(reviewNodes).octokit,
     'MetaMask/core',
   );
 }
 
 describe('github-api', () => {
   describe('fetchDependabotPullRequests', () => {
-    it('searches for open Dependabot PRs', async () => {
-      const { octokit, paginate } = octokitReturning([node()]);
+    it('searches for open Dependabot PRs with both clients', async () => {
+      const pullRequests = clientReturning([node()]);
+      const reviews = clientReturning([]);
 
-      await fetchDependabotPullRequests(octokit, 'MetaMask/core');
+      await fetchDependabotPullRequests(
+        pullRequests.octokit,
+        reviews.octokit,
+        'MetaMask/core',
+      );
 
-      expect(paginate.mock.calls[0]?.[1]).toStrictEqual({
+      const variables = {
         searchQuery:
           'repo:MetaMask/core is:pr is:open draft:false author:app/dependabot',
-      });
+      };
+      expect(pullRequests.paginate.mock.calls[0]?.[1]).toStrictEqual(variables);
+      expect(reviews.paginate.mock.calls[0]?.[1]).toStrictEqual(variables);
+    });
+
+    it('reads the PRs and the requested teams with different clients', async () => {
+      const pullRequests = clientReturning([node()]);
+      const reviews = clientReturning([]);
+
+      await fetchDependabotPullRequests(
+        pullRequests.octokit,
+        reviews.octokit,
+        'MetaMask/core',
+      );
+
+      expect(pullRequests.paginate.mock.calls[0]?.[0]).not.toContain(
+        'reviewRequests',
+      );
+      expect(reviews.paginate.mock.calls[0]?.[0]).toContain('reviewRequests');
+      expect(reviews.paginate.mock.calls[0]?.[0]).not.toContain(
+        'statusCheckRollup',
+      );
     });
 
     it('maps a PR', async () => {
@@ -75,19 +115,31 @@ describe('github-api', () => {
     });
 
     it('keeps requested teams and ignores requested users', async () => {
-      const pullRequests = await fetchFrom([
-        node({
-          reviewRequests: {
-            nodes: [
-              { requestedReviewer: { __typename: 'Team', slug: 'wallet' } },
-              { requestedReviewer: { __typename: 'User' } },
-              { requestedReviewer: null },
-            ],
-          },
-        }),
-      ]);
+      const pullRequests = await fetchFrom(
+        [node({ number: 7 }), node({ number: 8 })],
+        [
+          reviewNode(7, [
+            { __typename: 'Team', slug: 'wallet' },
+            { __typename: 'User' },
+            null,
+          ]),
+          reviewNode(8, [{ __typename: 'Team', slug: 'core-platform' }]),
+        ],
+      );
 
-      expect(pullRequests[0]?.requestedTeams).toStrictEqual(['wallet']);
+      expect(pullRequests.map((pr) => pr.requestedTeams)).toStrictEqual([
+        ['wallet'],
+        ['core-platform'],
+      ]);
+    });
+
+    it('gives a PR with no review request entry no teams', async () => {
+      const pullRequests = await fetchFrom(
+        [node({ number: 7 })],
+        [reviewNode(9, [{ __typename: 'Team', slug: 'other' }])],
+      );
+
+      expect(pullRequests[0]?.requestedTeams).toStrictEqual([]);
     });
 
     it.each([
