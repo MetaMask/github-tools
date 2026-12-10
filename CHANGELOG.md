@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.31.1]
+
 ### Fixed
 
 - Fix `send-dependabot-pr-reminders` not tagging teams and listing every PR under the maintainer team instead ([#361](https://github.com/MetaMask/github-tools/pull/361))
@@ -419,7 +421,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Some inputs were renamed for consistency across actions.
 - Bump `actions/checkout` and `actions/setup-node` to `v6` ([#173](https://github.com/MetaMask/github-tools/pull/173))
 
-[Unreleased]: https://github.com/MetaMask/github-tools/compare/v1.31.0...HEAD
+[Unreleased]: https://github.com/MetaMask/github-tools/compare/v1.31.1...HEAD
+[1.31.1]: https://github.com/MetaMask/github-tools/compare/v1.31.0...v1.31.1
 [1.31.0]: https://github.com/MetaMask/github-tools/compare/v1.30.0...v1.31.0
 [1.30.0]: https://github.com/MetaMask/github-tools/compare/v1.29.0...v1.30.0
 [1.29.0]: https://github.com/MetaMask/github-tools/compare/v1.28.0...v1.29.0
