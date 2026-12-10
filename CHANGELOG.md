@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.31.0]
+
+### Added
+
+- Add the `send-dependabot-pr-reminders` action, which posts a weekly Slack reminder listing the open Dependabot PRs of a repository, grouped by team ([#305](https://github.com/MetaMask/github-tools/pull/305))
+  - It reads `topology.json` from `MetaMask/MetaMask-planning` to tag each team's Slack user group, so the calling repository needs a token-exchange grant for that read.
+  - A PR requested from more than `shared-team-threshold` teams (default `5`) is listed under the team named by the `maintainer-team` input, which also looks after PRs with no team requested.
+
 ### Fixed
 
 - Stop the `update-release-changelog` action from restoring entries that an earlier release already lists ([#358](https://github.com/MetaMask/github-tools/pull/358))
@@ -404,7 +412,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Some inputs were renamed for consistency across actions.
 - Bump `actions/checkout` and `actions/setup-node` to `v6` ([#173](https://github.com/MetaMask/github-tools/pull/173))
 
-[Unreleased]: https://github.com/MetaMask/github-tools/compare/v1.30.0...HEAD
+[Unreleased]: https://github.com/MetaMask/github-tools/compare/v1.31.0...HEAD
+[1.31.0]: https://github.com/MetaMask/github-tools/compare/v1.30.0...v1.31.0
 [1.30.0]: https://github.com/MetaMask/github-tools/compare/v1.29.0...v1.30.0
 [1.29.0]: https://github.com/MetaMask/github-tools/compare/v1.28.0...v1.29.0
 [1.28.0]: https://github.com/MetaMask/github-tools/compare/v1.27.0...v1.28.0
