@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+
 import { Octokit } from '@octokit/rest';
 
 import {
@@ -40,6 +41,8 @@ const env = {
   TOP_N: parsePositiveInt(process.env.TOP_N, 15),
   REPORT_TITLE: process.env.REPORT_TITLE || 'Playwright Test Health Report',
   TEST_SOURCE_PREFIX: process.env.TEST_SOURCE_PREFIX?.trim() || '',
+  GROUP_BY_PROJECT:
+    process.env.GROUP_BY_PROJECT?.trim().toLowerCase() !== 'false',
   SLACK_WEBHOOK: process.env.SLACK_WEBHOOK || '',
   GITHUB_TOKEN: githubToken,
 };
@@ -185,37 +188,25 @@ async function sendSlackReport(summary, dateDisplay, metadata) {
     otherFailedRunCount: metadata.otherFailedRunCount,
     lookbackDays: env.LOOKBACK_DAYS,
     testSourcePrefix: env.TEST_SOURCE_PREFIX,
+    groupByProject: env.GROUP_BY_PROJECT,
   });
   await sendSlackBatched(env.SLACK_WEBHOOK, blocks);
   console.log('✅ Report sent to Slack successfully');
 }
 
 function logClassificationDiagnostics(summary, metadata) {
-  const { brokenItems, flakyItems, watchItems, infraItems } =
-    partitionSummary(summary);
+  const { brokenItems, flakyItems, infraItems } = partitionSummary(summary);
 
   console.log('\n🧾 Classification diagnostics');
   console.log(`  Lookback: ${env.LOOKBACK_DAYS} day(s)`);
   console.log(`  Unique tests observed: ${summary.length}`);
   console.log(
-    `  Buckets -> failing: ${brokenItems.length}, infra: ${infraItems.length}, flaky: ${flakyItems.length}, watch: ${watchItems.length}`,
+    `  Buckets -> failing: ${brokenItems.length}, infra: ${infraItems.length}, flaky: ${flakyItems.length}`,
   );
   console.log(
     `  CI runs: ${metadata.workflowCount} | Test-failure runs: ${metadata.testFailureRunCount}`,
   );
   console.log(`  Other CI failures: ${metadata.otherFailedRunCount}`);
-
-  if (watchItems.length > 0) {
-    const preview = watchItems
-      .slice(0, 5)
-      .map((test) => {
-        const broken = test.historicalBrokenCount ?? 0;
-        const flaky = test.historicalFlakyCount ?? 0;
-        return `${test.name} (${test.projectName}, failed ${broken}, flaky ${flaky})`;
-      })
-      .join('; ');
-    console.log(`  Sample watch: ${preview}`);
-  }
 }
 
 async function main() {

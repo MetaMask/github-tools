@@ -6,66 +6,137 @@ function historicalFlaky(test) {
   return test.historicalFlakyCount ?? test.flakyCount ?? 0;
 }
 
+function historicalInfra(test) {
+  return test.historicalInfraCount ?? test.infraCount ?? 0;
+}
+
 export function instabilityScore(test) {
   return historicalBroken(test) + historicalFlaky(test);
 }
 
+// Smoothed rate (count / (totalRuns + 1)) normalizes across run frequencies
+// while preventing tiny samples like 1/1 from outranking 9/10.
+function smoothedRate(count, totalRuns) {
+  return count / (Math.max(totalRuns ?? 1, 1) + 1);
+}
+
+function compareBySeverity(rateA, countA, rateB, countB) {
+  if (rateB !== rateA) {
+    return rateB - rateA;
+  }
+  return countB - countA;
+}
+
 export function partitionSummary(summary) {
-  const infraItems = summary
-    .filter((test) => test.latestClassification === 'infra')
-    .sort((a, b) => (b.infraCount ?? 0) - (a.infraCount ?? 0));
+  const infraItems = [];
+  const brokenItems = [];
+  const flakyItems = [];
 
-  const brokenItems = summary
-    .filter((test) => test.latestClassification === 'broken')
-    .sort((a, b) => historicalBroken(b) - historicalBroken(a));
+  for (const test of summary) {
+    const infra = historicalInfra(test);
+    const broken = historicalBroken(test);
+    const flaky = historicalFlaky(test);
 
-  const flakyItems = summary
-    .filter((test) => test.latestClassification === 'flaky')
-    .sort((a, b) => historicalFlaky(b) - historicalFlaky(a));
+    if (infra > 0 || test.latestClassification === 'infra') {
+      infraItems.push(test);
+      continue;
+    }
 
-  const watchItems = summary
-    .filter(
-      (test) =>
-        test.latestClassification === 'passed' &&
-        (historicalBroken(test) > 0 || historicalFlaky(test) > 0),
-    )
-    .sort((a, b) => {
-      const rateA = instabilityScore(a) / Math.max(a.totalRuns ?? 1, 1);
-      const rateB = instabilityScore(b) / Math.max(b.totalRuns ?? 1, 1);
-      if (rateB !== rateA) {
-        return rateB - rateA;
-      }
-      return instabilityScore(b) - instabilityScore(a);
-    });
+    const failedAllRuns =
+      broken > 0 && (test.passedCount ?? 0) === 0 && flaky === 0;
+    if (test.latestClassification === 'broken' || failedAllRuns) {
+      brokenItems.push(test);
+      continue;
+    }
 
-  return { brokenItems, flakyItems, watchItems, infraItems };
+    if (broken > 0 || flaky > 0 || test.latestClassification === 'flaky') {
+      flakyItems.push(test);
+    }
+  }
+
+  infraItems.sort((a, b) => {
+    const countA = historicalInfra(a);
+    const countB = historicalInfra(b);
+    return compareBySeverity(
+      smoothedRate(countA, a.totalRuns),
+      countA,
+      smoothedRate(countB, b.totalRuns),
+      countB,
+    );
+  });
+
+  brokenItems.sort((a, b) => {
+    const countA = historicalBroken(a);
+    const countB = historicalBroken(b);
+    const primary = compareBySeverity(
+      smoothedRate(countA, a.totalRuns),
+      countA,
+      smoothedRate(countB, b.totalRuns),
+      countB,
+    );
+    if (primary !== 0) {
+      return primary;
+    }
+    return instabilityScore(b) - instabilityScore(a);
+  });
+
+  flakyItems.sort((a, b) => {
+    const scoreA = instabilityScore(a);
+    const scoreB = instabilityScore(b);
+    const primary = compareBySeverity(
+      smoothedRate(scoreA, a.totalRuns),
+      scoreA,
+      smoothedRate(scoreB, b.totalRuns),
+      scoreB,
+    );
+    if (primary !== 0) {
+      return primary;
+    }
+    return historicalBroken(b) - historicalBroken(a);
+  });
+
+  return { brokenItems, flakyItems, infraItems };
 }
 
 export function allocateBucketSlots(topN, counts) {
-  const { broken = 0, flaky = 0, watch = 0, infra = 0 } = counts;
+  if (!Number.isFinite(topN) || topN <= 0) {
+    return { maxBroken: 0, maxFlaky: 0, maxInfra: 0 };
+  }
 
-  const maxBroken = Math.min(
+  const { broken = 0, flaky = 0, infra = 0 } = counts;
+
+  let maxBroken = Math.min(
     broken,
-    Math.max(Math.ceil(topN * 0.4), broken > 0 ? 2 : 0),
+    Math.max(Math.ceil(topN * 0.5), broken > 0 ? 2 : 0),
   );
-  const maxFlaky = Math.min(
+  let maxFlaky = Math.min(
     flaky,
-    Math.max(Math.ceil(topN * 0.25), flaky > 0 ? 2 : 0),
+    Math.max(Math.ceil(topN * 0.35), flaky > 0 ? 2 : 0),
   );
-  const maxInfra = Math.min(
+  let maxInfra = Math.min(
     infra,
-    Math.max(Math.ceil(topN * 0.1), infra > 0 ? 1 : 0),
+    Math.max(Math.ceil(topN * 0.15), infra > 0 ? 1 : 0),
   );
-  const maxWatch = Math.min(watch, topN - maxBroken - maxFlaky - maxInfra);
 
-  let remaining = topN - (maxBroken + maxFlaky + maxWatch + maxInfra);
+  // Trim if minimums exceeded topN (e.g. very small topN)
+  while (maxBroken + maxFlaky + maxInfra > topN) {
+    if (maxFlaky > 0) {
+      maxFlaky -= 1;
+    } else if (maxInfra > 0) {
+      maxInfra -= 1;
+    } else if (maxBroken > 0) {
+      maxBroken -= 1;
+    }
+  }
 
+  let remaining = topN - (maxBroken + maxFlaky + maxInfra);
+
+  // Distribute spare capacity in severity order: broken -> infra -> flaky
   const buckets = [
-    { key: 'watch', available: watch - maxWatch, max: maxWatch },
     { key: 'broken', available: broken - maxBroken, max: maxBroken },
-    { key: 'flaky', available: flaky - maxFlaky, max: maxFlaky },
     { key: 'infra', available: infra - maxInfra, max: maxInfra },
-  ].sort((a, b) => b.available - a.available);
+    { key: 'flaky', available: flaky - maxFlaky, max: maxFlaky },
+  ];
 
   for (const bucket of buckets) {
     if (remaining <= 0) {
@@ -83,9 +154,74 @@ export function allocateBucketSlots(topN, counts) {
   return {
     maxBroken: byKey.broken,
     maxFlaky: byKey.flaky,
-    maxWatch: byKey.watch,
     maxInfra: byKey.infra,
   };
+}
+
+export function groupSummaryByProject(summary) {
+  const { brokenItems, flakyItems, infraItems } = partitionSummary(summary);
+  const byProject = new Map();
+
+  const ensureProject = (projectName) => {
+    const key = projectName || 'default';
+    if (!byProject.has(key)) {
+      byProject.set(key, { projectName: key, brokenItems: [], flakyItems: [] });
+    }
+    return byProject.get(key);
+  };
+
+  for (const item of brokenItems) {
+    ensureProject(item.projectName).brokenItems.push(item);
+  }
+  for (const item of flakyItems) {
+    ensureProject(item.projectName).flakyItems.push(item);
+  }
+
+  const projectGroups = Array.from(byProject.values()).sort((a, b) =>
+    a.projectName.localeCompare(b.projectName),
+  );
+
+  return { brokenItems, flakyItems, infraItems, projectGroups };
+}
+
+export function allocateProjectSlots(topN, projectCounts) {
+  if (projectCounts.length === 0 || topN <= 0) {
+    return new Map();
+  }
+
+  const state = projectCounts.map(({ projectName, total }) => ({
+    projectName,
+    total,
+    allocated: 0,
+  }));
+
+  let remaining = topN;
+  while (remaining > 0) {
+    const eligible = state
+      .filter((entry) => entry.allocated < entry.total)
+      .sort((a, b) => {
+        const remainingDiff = b.total - b.allocated - (a.total - a.allocated);
+        if (remainingDiff !== 0) {
+          return remainingDiff;
+        }
+        return a.projectName.localeCompare(b.projectName);
+      });
+    if (eligible.length === 0) {
+      break;
+    }
+
+    const share = Math.max(1, Math.floor(remaining / eligible.length));
+    for (const entry of eligible) {
+      if (remaining <= 0) {
+        break;
+      }
+      const grant = Math.min(share, entry.total - entry.allocated, remaining);
+      entry.allocated += grant;
+      remaining -= grant;
+    }
+  }
+
+  return new Map(state.map((entry) => [entry.projectName, entry.allocated]));
 }
 
 export function formatRunRate(count, totalRuns) {
@@ -95,7 +231,7 @@ export function formatRunRate(count, totalRuns) {
   return `${count}/${totalRuns} runs`;
 }
 
-export function formatWatchHistory(test) {
+export function formatFlakyHistory(test) {
   const parts = [];
   const broken = historicalBroken(test);
   const flaky = historicalFlaky(test);
@@ -107,5 +243,5 @@ export function formatWatchHistory(test) {
     parts.push(`flaky ${formatRunRate(flaky, test.totalRuns)}`);
   }
 
-  return parts.join(', ');
+  return parts.length > 0 ? parts.join(', ') : 'flaky';
 }
