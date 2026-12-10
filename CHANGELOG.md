@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Fix `send-dependabot-pr-reminders` failing to get its token when the token exchange app lacks `checks: read` ([#364](https://github.com/MetaMask/github-tools/pull/364))
+  - The token exchange token now reads only the requested teams, with `members` and `pull_requests` read.
+  - The workflow job needs `contents`, `pull-requests`, `checks` and `statuses` read for the PRs and their CI state.
+
 ## [1.31.1]
 
 ### Fixed
