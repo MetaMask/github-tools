@@ -14,6 +14,12 @@ export function instabilityScore(test) {
   return historicalBroken(test) + historicalFlaky(test);
 }
 
+// Smoothed rate (count / (totalRuns + 1)) normalizes across run frequencies
+// while preventing tiny samples like 1/1 from outranking 9/10.
+function smoothedRate(count, totalRuns) {
+  return count / (Math.max(totalRuns ?? 1, 1) + 1);
+}
+
 function compareBySeverity(rateA, countA, rateB, countB) {
   if (rateB !== rateA) {
     return rateB - rateA;
@@ -52,9 +58,9 @@ export function partitionSummary(summary) {
     const countA = historicalInfra(a);
     const countB = historicalInfra(b);
     return compareBySeverity(
-      countA / Math.max(a.totalRuns ?? 1, 1),
+      smoothedRate(countA, a.totalRuns),
       countA,
-      countB / Math.max(b.totalRuns ?? 1, 1),
+      smoothedRate(countB, b.totalRuns),
       countB,
     );
   });
@@ -63,9 +69,9 @@ export function partitionSummary(summary) {
     const countA = historicalBroken(a);
     const countB = historicalBroken(b);
     const primary = compareBySeverity(
-      countA / Math.max(a.totalRuns ?? 1, 1),
+      smoothedRate(countA, a.totalRuns),
       countA,
-      countB / Math.max(b.totalRuns ?? 1, 1),
+      smoothedRate(countB, b.totalRuns),
       countB,
     );
     if (primary !== 0) {
@@ -78,9 +84,9 @@ export function partitionSummary(summary) {
     const scoreA = instabilityScore(a);
     const scoreB = instabilityScore(b);
     const primary = compareBySeverity(
-      scoreA / Math.max(a.totalRuns ?? 1, 1),
+      smoothedRate(scoreA, a.totalRuns),
       scoreA,
-      scoreB / Math.max(b.totalRuns ?? 1, 1),
+      smoothedRate(scoreB, b.totalRuns),
       scoreB,
     );
     if (primary !== 0) {
@@ -191,7 +197,15 @@ export function allocateProjectSlots(topN, projectCounts) {
 
   let remaining = topN;
   while (remaining > 0) {
-    const eligible = state.filter((entry) => entry.allocated < entry.total);
+    const eligible = state
+      .filter((entry) => entry.allocated < entry.total)
+      .sort((a, b) => {
+        const remainingDiff = b.total - b.allocated - (a.total - a.allocated);
+        if (remainingDiff !== 0) {
+          return remainingDiff;
+        }
+        return a.projectName.localeCompare(b.projectName);
+      });
     if (eligible.length === 0) {
       break;
     }

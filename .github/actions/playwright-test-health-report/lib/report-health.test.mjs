@@ -154,6 +154,32 @@ describe('partitionSummary', () => {
       'mild flake',
     ]);
   });
+
+  it('prevents small-sample 1/1 failures from outranking chronic 9/10 failures', () => {
+    const { brokenItems } = partitionSummary([
+      {
+        latestClassification: 'broken',
+        historicalBrokenCount: 1,
+        historicalFlakyCount: 0,
+        passedCount: 0,
+        totalRuns: 1,
+        name: 'single run failure',
+      },
+      {
+        latestClassification: 'broken',
+        historicalBrokenCount: 9,
+        historicalFlakyCount: 0,
+        passedCount: 1,
+        totalRuns: 10,
+        name: 'chronic failure',
+      },
+    ]);
+
+    expect(brokenItems.map((item) => item.name)).toStrictEqual([
+      'chronic failure',
+      'single run failure',
+    ]);
+  });
 });
 
 describe('allocateBucketSlots', () => {
@@ -342,6 +368,13 @@ describe('createSlackBlocks path links', () => {
     ]);
     expect(slots.get('android')).toBe(3);
     expect(slots.get('ios')).toBe(3);
+
+    const oddSlots = allocateProjectSlots(7, [
+      { projectName: 'android', total: 4 },
+      { projectName: 'ios', total: 6 },
+    ]);
+    expect(oddSlots.get('android')).toBe(3);
+    expect(oddSlots.get('ios')).toBe(4);
 
     const blocks = createSlackBlocks(summary, '2026-06-24', {
       owner: 'MetaMask',
