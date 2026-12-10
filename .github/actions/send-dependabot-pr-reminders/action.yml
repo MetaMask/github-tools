@@ -1,11 +1,7 @@
 name: Send Dependabot PR Reminders
-description: 'Posts a Slack message listing open Dependabot PRs grouped by owning team. Note: Using this action requires the "id-token: write" permission, plus "contents", "pull-requests", "checks" and "statuses" read, to be set for the GitHub Actions workflow job.'
+description: 'Posts a Slack message listing open Dependabot PRs grouped by owning team. Note: Using this action requires the "id-token: write" permission to be set for the GitHub Actions workflow job. The calling repository also needs a token exchange policy that grants "checks", "members", "pull_requests" and "statuses" read.'
 
 inputs:
-  github-token:
-    description: 'Token used to read the pull requests of this repository.'
-    required: false
-    default: ${{ github.token }}
   token-exchange-url:
     description: 'The URL to exchange the OIDC token for an access token that reads MetaMask/MetaMask-planning (for topology.json).'
     required: true
@@ -35,6 +31,19 @@ inputs:
 runs:
   using: composite
   steps:
+    # The workflow's own token cannot read the teams requested on a PR, so the
+    # pull requests are read with an exchanged token that has `members: read`.
+    - name: Get repository token
+      id: repository-token
+      uses: MetaMask/github-tools/.github/actions/get-token@v1
+      with:
+        token-exchange-url: ${{ inputs.token-exchange-url }}
+        permissions: |
+          checks: read
+          members: read
+          pull_requests: read
+          statuses: read
+
     - name: Get planning token
       id: planning-token
       uses: MetaMask/github-tools/.github/actions/get-token@v1
@@ -59,7 +68,7 @@ runs:
       shell: bash
       env:
         GITHUB_REPOSITORY: ${{ github.repository }}
-        GH_TOKEN: ${{ inputs.github-token }}
+        GH_TOKEN: ${{ steps.repository-token.outputs.token }}
         PLANNING_TOKEN: ${{ steps.planning-token.outputs.token }}
         OWNER_TEAMS: ${{ inputs.owner-teams }}
         MAINTAINER_TEAM: ${{ inputs.maintainer-team }}
