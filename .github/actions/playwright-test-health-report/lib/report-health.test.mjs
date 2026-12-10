@@ -2,12 +2,32 @@ import { describe, expect, it } from 'vitest';
 
 import {
   allocateBucketSlots,
-  formatWatchHistory,
+  allocateProjectSlots,
+  formatFlakyHistory,
+  groupSummaryByProject,
   partitionSummary,
 } from './classify-report-buckets.mjs';
 import { normalizeRepoFilePath } from './normalize-repo-file-path.mjs';
 import { createSlackBlocks } from './slack-test-health-blocks.mjs';
 import { summarizeTestHealth } from './summarize-test-health.mjs';
+
+function collectTextNodes(blocks) {
+  return blocks
+    .flatMap((block) => block.elements ?? [])
+    .flatMap((element) => element.elements ?? []);
+}
+
+function collectTextValues(blocks) {
+  return collectTextNodes(blocks)
+    .filter((element) => element.type === 'text' || element.type === 'link')
+    .map((element) => element.text);
+}
+
+function findLinkByText(blocks, linkText) {
+  return collectTextNodes(blocks).find(
+    (element) => element.type === 'link' && element.text === linkText,
+  );
+}
 
 describe('summarizeTestHealth', () => {
   it('keeps historical counts when latest run passed', () => {
@@ -50,54 +70,131 @@ describe('summarizeTestHealth', () => {
       },
     ]);
 
-    const [first] = summary;
-    expect(first.latestClassification).toBe('passed');
-    expect(first.historicalBrokenCount).toBe(1);
-    expect(first.historicalFlakyCount).toBe(1);
-    expect(first.totalRuns).toBe(3);
+    const test = summary[0];
+    expect(test.latestClassification).toBe('passed');
+    expect(test.historicalBrokenCount).toBe(1);
+    expect(test.historicalFlakyCount).toBe(1);
+    expect(test.totalRuns).toBe(3);
   });
 });
 
 describe('partitionSummary', () => {
-  it('puts passed tests with flaky history into watch', () => {
-    const { watchItems, flakyItems, brokenItems } = partitionSummary([
+  it('puts passed tests with flaky or failure history into flakyItems and excludes clean passes', () => {
+    const { flakyItems, brokenItems, infraItems } = partitionSummary([
       {
         latestClassification: 'passed',
         historicalBrokenCount: 0,
         historicalFlakyCount: 4,
         brokenCount: 0,
         flakyCount: 4,
+        passedCount: 6,
         totalRuns: 10,
         name: 'exports srp',
       },
+      {
+        latestClassification: 'passed',
+        historicalBrokenCount: 0,
+        historicalFlakyCount: 0,
+        brokenCount: 0,
+        flakyCount: 0,
+        passedCount: 10,
+        totalRuns: 10,
+        name: 'always passes',
+      },
     ]);
 
-    expect(watchItems).toHaveLength(1);
-    expect(flakyItems).toHaveLength(0);
+    expect(flakyItems).toHaveLength(1);
+    expect(flakyItems[0].name).toBe('exports srp');
     expect(brokenItems).toHaveLength(0);
+    expect(infraItems).toHaveLength(0);
+  });
+
+  it('classifies latest-failed or all-failed tests as broken and orders by severity', () => {
+    const { brokenItems, flakyItems } = partitionSummary([
+      {
+        latestClassification: 'broken',
+        historicalBrokenCount: 1,
+        historicalFlakyCount: 0,
+        passedCount: 4,
+        totalRuns: 5,
+        name: 'low fail rate',
+      },
+      {
+        latestClassification: 'broken',
+        historicalBrokenCount: 4,
+        historicalFlakyCount: 0,
+        passedCount: 1,
+        totalRuns: 5,
+        name: 'high fail rate',
+      },
+      {
+        latestClassification: 'passed',
+        historicalBrokenCount: 1,
+        historicalFlakyCount: 0,
+        passedCount: 4,
+        totalRuns: 5,
+        name: 'mild flake',
+      },
+      {
+        latestClassification: 'passed',
+        historicalBrokenCount: 3,
+        historicalFlakyCount: 1,
+        passedCount: 1,
+        totalRuns: 5,
+        name: 'severe flake',
+      },
+    ]);
+
+    expect(brokenItems.map((item) => item.name)).toStrictEqual([
+      'high fail rate',
+      'low fail rate',
+    ]);
+    expect(flakyItems.map((item) => item.name)).toStrictEqual([
+      'severe flake',
+      'mild flake',
+    ]);
   });
 });
 
 describe('allocateBucketSlots', () => {
-  it('gives spare capacity to watch when nothing is currently broken', () => {
-    const slots = allocateBucketSlots(15, {
-      broken: 0,
-      flaky: 0,
-      watch: 13,
-      infra: 0,
-    });
+  it('gives spare capacity to flaky when nothing is broken or infra', () => {
+    const slots = allocateBucketSlots(15, { broken: 0, flaky: 13, infra: 0 });
 
     expect(slots.maxBroken).toBe(0);
-    expect(slots.maxWatch).toBe(13);
+    expect(slots.maxInfra).toBe(0);
+    expect(slots.maxFlaky).toBe(13);
+    expect(slots.maxBroken + slots.maxFlaky + slots.maxInfra).toBe(13);
+  });
+
+  it('prioritizes broken over infra over flaky when distributing spare capacity', () => {
+    const slots = allocateBucketSlots(10, { broken: 10, flaky: 1, infra: 0 });
+
+    expect(slots.maxBroken).toBe(9);
+    expect(slots.maxFlaky).toBe(1);
+    expect(slots.maxInfra).toBe(0);
+  });
+
+  it('returns zero slots when topN is zero or negative', () => {
     expect(
-      slots.maxBroken + slots.maxFlaky + slots.maxWatch + slots.maxInfra,
-    ).toBe(13);
+      allocateBucketSlots(0, { broken: 3, flaky: 2, infra: 1 }),
+    ).toStrictEqual({
+      maxBroken: 0,
+      maxFlaky: 0,
+      maxInfra: 0,
+    });
+    expect(
+      allocateBucketSlots(-5, { broken: 3, flaky: 2, infra: 1 }),
+    ).toStrictEqual({
+      maxBroken: 0,
+      maxFlaky: 0,
+      maxInfra: 0,
+    });
   });
 });
 
-describe('formatWatchHistory', () => {
+describe('formatFlakyHistory', () => {
   it('includes both broken and flaky history', () => {
-    const text = formatWatchHistory({
+    const text = formatFlakyHistory({
       historicalBrokenCount: 2,
       historicalFlakyCount: 3,
       totalRuns: 8,
@@ -105,6 +202,12 @@ describe('formatWatchHistory', () => {
 
     expect(text).toMatch(/failed 2\/8 runs/u);
     expect(text).toMatch(/flaky 3\/8 runs/u);
+  });
+
+  it('returns non-empty fallback when counts are zero', () => {
+    expect(
+      formatFlakyHistory({ historicalBrokenCount: 0, historicalFlakyCount: 0 }),
+    ).toBe('flaky');
   });
 });
 
@@ -190,16 +293,80 @@ describe('createSlackBlocks path links', () => {
       },
     );
 
-    const elements = blocks
-      .flatMap(({ elements: blockElements = [] }) => blockElements)
-      .flatMap(({ elements: innerElements = [] }) => innerElements);
+    const link = findLinkByText(blocks, 'toggles sync');
 
-    expect(elements).toContainEqual(
-      expect.objectContaining({
-        type: 'link',
-        text: 'toggles sync',
-        url: 'https://github.com/MetaMask/metamask-mobile/blob/main/tests/smoke-appium/accounts/account-syncing-settings-toggle.spec.ts',
-      }),
+    expect(link?.url).toBe(
+      'https://github.com/MetaMask/metamask-mobile/blob/main/tests/smoke-appium/accounts/account-syncing-settings-toggle.spec.ts',
     );
+  });
+
+  it('splits ios and android into equal-weighted per-project lists', () => {
+    const makeTest = (name, projectName) => ({
+      name,
+      path: `${name}.spec.ts`,
+      projectName,
+      latestClassification: 'broken',
+      historicalBrokenCount: 2,
+      historicalFlakyCount: 0,
+      historicalInfraCount: 0,
+      brokenCount: 2,
+      flakyCount: 0,
+      infraCount: 0,
+      passedCount: 0,
+      totalRuns: 2,
+      lastBrokenError: 'boom',
+      lastBrokenRunUrl:
+        'https://github.com/MetaMask/metamask-mobile/actions/runs/1',
+    });
+
+    const summary = [
+      makeTest('android-1', 'android'),
+      makeTest('android-2', 'android'),
+      makeTest('android-3', 'android'),
+      makeTest('android-4', 'android'),
+      makeTest('ios-1', 'ios'),
+      makeTest('ios-2', 'ios'),
+      makeTest('ios-3', 'ios'),
+      makeTest('ios-4', 'ios'),
+    ];
+
+    const { projectGroups } = groupSummaryByProject(summary);
+    expect(projectGroups.map((group) => group.projectName)).toStrictEqual([
+      'android',
+      'ios',
+    ]);
+
+    const slots = allocateProjectSlots(6, [
+      { projectName: 'android', total: 4 },
+      { projectName: 'ios', total: 4 },
+    ]);
+    expect(slots.get('android')).toBe(3);
+    expect(slots.get('ios')).toBe(3);
+
+    const blocks = createSlackBlocks(summary, '2026-06-24', {
+      owner: 'MetaMask',
+      repository: 'metamask-mobile',
+      branch: 'main',
+      reportTitle: 'Playwright Test Health Report',
+      topN: 6,
+      workflowsScanned: ['ci.yml'],
+      workflowCount: 4,
+      testFailureRunCount: 4,
+      otherFailedRunCount: 0,
+      lookbackDays: 1,
+      testSourcePrefix: 'tests/smoke-appium',
+      groupByProject: true,
+    });
+
+    const texts = collectTextValues(blocks);
+
+    expect(
+      texts.some((text) => text.includes('android (4 failing, 0 flaky)')),
+    ).toBe(true);
+    expect(
+      texts.some((text) => text.includes('ios (4 failing, 0 flaky)')),
+    ).toBe(true);
+    expect(texts.filter((text) => text.startsWith('android-'))).toHaveLength(3);
+    expect(texts.filter((text) => text.startsWith('ios-'))).toHaveLength(3);
   });
 });

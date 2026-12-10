@@ -61,6 +61,12 @@ inputs:
       are stripped to repo-relative regardless of this value.
     required: false
     default: ''
+  group-by-project:
+    description: >-
+      When multiple Playwright projects (e.g. ios, android) have issues, split
+      the report into equal-weighted per-project lists.
+    required: false
+    default: 'true'
   github-tools-repository:
     required: false
     default: ${{ github.action_repository }}
@@ -103,6 +109,7 @@ runs:
         TOP_N: ${{ inputs.top-n }}
         REPORT_TITLE: ${{ inputs.report-title }}
         TEST_SOURCE_PREFIX: ${{ inputs.test-source-prefix }}
+        GROUP_BY_PROJECT: ${{ inputs.group-by-project }}
         GITHUB_TOKEN: ${{ inputs.github-token }}
         SLACK_WEBHOOK: ${{ inputs.slack-webhook }}
       run: node .github/actions/playwright-test-health-report/create-playwright-test-health-report.mjs
