@@ -39,8 +39,26 @@ export function truncateError(message, maxLength = 120) {
   return normalizeErrorForSlack(message, maxLength);
 }
 
+function flakyPreferenceOrder(test) {
+  const brokenTime = test.lastBrokenDate
+    ? new Date(test.lastBrokenDate).getTime()
+    : Number.NaN;
+  const flakyTime = test.lastFlakyDate
+    ? new Date(test.lastFlakyDate).getTime()
+    : Number.NaN;
+
+  if (
+    !Number.isNaN(brokenTime) &&
+    (Number.isNaN(flakyTime) || brokenTime > flakyTime)
+  ) {
+    return ['broken', 'flaky'];
+  }
+
+  return ['flaky', 'broken'];
+}
+
 function buildRunUrl(owner, repository, test, kind) {
-  const kindsToTry = kind === 'flaky' ? ['flaky', 'broken'] : [kind];
+  const kindsToTry = kind === 'flaky' ? flakyPreferenceOrder(test) : [kind];
   const runUrlFields = {
     broken: 'lastBrokenRunUrl',
     flaky: 'lastFlakyRunUrl',
@@ -162,8 +180,12 @@ function failingSection(items) {
     emoji: 'x',
     title: 'Failing',
     runKind: 'broken',
-    statusText: (test) =>
-      `failed ${formatRunRate(test.historicalBrokenCount ?? test.brokenCount, test.totalRuns)}`,
+    statusText: (test) => {
+      const broken = test.historicalBrokenCount ?? test.brokenCount ?? 0;
+      return broken > 0
+        ? formatFlakyHistory(test)
+        : `failed ${formatRunRate(broken, test.totalRuns)}`;
+    },
     error: (test) => test.lastBrokenError,
   };
 }
@@ -175,7 +197,14 @@ function flakySection(items) {
     title: 'Flaky',
     runKind: 'flaky',
     statusText: (test) => formatFlakyHistory(test),
-    error: (test) => test.lastFlakyError || test.lastBrokenError,
+    error: (test) => {
+      const [primary, fallback] = flakyPreferenceOrder(test);
+      const errorByKind = {
+        broken: test.lastBrokenError,
+        flaky: test.lastFlakyError,
+      };
+      return errorByKind[primary] || errorByKind[fallback];
+    },
   };
 }
 

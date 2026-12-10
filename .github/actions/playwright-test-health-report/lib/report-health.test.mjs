@@ -29,6 +29,12 @@ function findLinkByText(blocks, linkText) {
   );
 }
 
+function findLinksByText(blocks, linkText) {
+  return collectTextNodes(blocks).filter(
+    (element) => element.type === 'link' && element.text === linkText,
+  );
+}
+
 describe('summarizeTestHealth', () => {
   it('keeps historical counts when latest run passed', () => {
     const summary = summarizeTestHealth([
@@ -401,5 +407,99 @@ describe('createSlackBlocks path links', () => {
     ).toBe(true);
     expect(texts.filter((text) => text.startsWith('android-'))).toHaveLength(3);
     expect(texts.filter((text) => text.startsWith('ios-'))).toHaveLength(3);
+  });
+
+  it('includes flaky count on failing items and uses most recent failure for flaky run log', () => {
+    const summary = summarizeTestHealth([
+      {
+        key: 'ios::a.spec.ts::mixed failing',
+        name: 'mixed failing',
+        path: 'a.spec.ts',
+        projectName: 'ios',
+        classification: 'flaky',
+        retries: 1,
+        error: 'early flake',
+        runId: '10',
+        runUrl: 'https://example.com/10',
+        date: new Date('2026-06-20T10:00:00Z'),
+      },
+      {
+        key: 'ios::a.spec.ts::mixed failing',
+        name: 'mixed failing',
+        path: 'a.spec.ts',
+        projectName: 'ios',
+        classification: 'broken',
+        retries: 1,
+        error: 'latest failure',
+        runId: '11',
+        runUrl: 'https://example.com/11',
+        date: new Date('2026-06-24T10:00:00Z'),
+      },
+      {
+        key: 'ios::b.spec.ts::stale flake recent fail',
+        name: 'stale flake recent fail',
+        path: 'b.spec.ts',
+        projectName: 'ios',
+        classification: 'flaky',
+        retries: 1,
+        error: '6 day old flake',
+        runId: '20',
+        runUrl: 'https://example.com/20',
+        date: new Date('2026-06-18T10:00:00Z'),
+      },
+      {
+        key: 'ios::b.spec.ts::stale flake recent fail',
+        name: 'stale flake recent fail',
+        path: 'b.spec.ts',
+        projectName: 'ios',
+        classification: 'broken',
+        retries: 1,
+        error: 'yesterday failure',
+        runId: '21',
+        runUrl: 'https://example.com/21',
+        date: new Date('2026-06-23T10:00:00Z'),
+      },
+      {
+        key: 'ios::b.spec.ts::stale flake recent fail',
+        name: 'stale flake recent fail',
+        path: 'b.spec.ts',
+        projectName: 'ios',
+        classification: 'passed',
+        retries: 0,
+        error: '',
+        runId: '22',
+        runUrl: 'https://example.com/22',
+        date: new Date('2026-06-24T10:00:00Z'),
+      },
+    ]);
+
+    const blocks = createSlackBlocks(summary, '2026-06-24', {
+      owner: 'MetaMask',
+      repository: 'metamask-mobile',
+      branch: 'main',
+      reportTitle: 'Playwright Test Health Report',
+      topN: 10,
+      workflowsScanned: ['ci.yml'],
+      workflowCount: 3,
+      testFailureRunCount: 2,
+      otherFailedRunCount: 0,
+      lookbackDays: 7,
+      testSourcePrefix: 'tests/smoke-appium',
+    });
+
+    const texts = collectTextValues(blocks);
+    expect(
+      texts.some((text) => text === 'failed 1/2 runs, flaky 1/2 runs'),
+    ).toBe(true);
+    expect(texts).toContain('yesterday failure');
+    expect(texts).not.toContain('6 day old flake');
+
+    const runLinks = findLinksByText(blocks, 'run log');
+    expect(runLinks.map((node) => node.url)).toContain(
+      'https://example.com/21',
+    );
+    expect(runLinks.map((node) => node.url)).not.toContain(
+      'https://example.com/20',
+    );
   });
 });

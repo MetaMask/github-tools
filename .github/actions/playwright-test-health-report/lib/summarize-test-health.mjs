@@ -16,12 +16,15 @@ function createEntry(finding) {
     lastBrokenRunId: undefined,
     lastBrokenRunUrl: undefined,
     lastBrokenError: undefined,
+    lastBrokenDate: undefined,
     lastFlakyRunId: undefined,
     lastFlakyRunUrl: undefined,
     lastFlakyError: undefined,
+    lastFlakyDate: undefined,
     lastInfraRunId: undefined,
     lastInfraRunUrl: undefined,
     lastInfraError: undefined,
+    lastInfraDate: undefined,
   };
 }
 
@@ -35,19 +38,28 @@ function applyClassification(entry, finding) {
 
   if (finding.classification === 'broken') {
     entry.brokenCount += 1;
-    entry.lastBrokenRunId = finding.runId;
-    entry.lastBrokenRunUrl = finding.runUrl;
-    entry.lastBrokenError = finding.error;
+    if (!entry.lastBrokenDate || finding.date >= entry.lastBrokenDate) {
+      entry.lastBrokenDate = finding.date;
+      entry.lastBrokenRunId = finding.runId;
+      entry.lastBrokenRunUrl = finding.runUrl;
+      entry.lastBrokenError = finding.error;
+    }
   } else if (finding.classification === 'flaky') {
     entry.flakyCount += 1;
-    entry.lastFlakyRunId = finding.runId;
-    entry.lastFlakyRunUrl = finding.runUrl;
-    entry.lastFlakyError = finding.error;
+    if (!entry.lastFlakyDate || finding.date >= entry.lastFlakyDate) {
+      entry.lastFlakyDate = finding.date;
+      entry.lastFlakyRunId = finding.runId;
+      entry.lastFlakyRunUrl = finding.runUrl;
+      entry.lastFlakyError = finding.error;
+    }
   } else if (finding.classification === 'infra') {
     entry.infraCount += 1;
-    entry.lastInfraRunId = finding.runId;
-    entry.lastInfraRunUrl = finding.runUrl;
-    entry.lastInfraError = finding.error;
+    if (!entry.lastInfraDate || finding.date >= entry.lastInfraDate) {
+      entry.lastInfraDate = finding.date;
+      entry.lastInfraRunId = finding.runId;
+      entry.lastInfraRunUrl = finding.runUrl;
+      entry.lastInfraError = finding.error;
+    }
   } else if (finding.classification === 'passed') {
     entry.passedCount += 1;
   }
