@@ -9,9 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Tag the teams requested on each PR in the `send-dependabot-pr-reminders` action, which listed every PR under the maintainer team ([#361](https://github.com/MetaMask/github-tools/pull/361))
-  - The workflow's `GITHUB_TOKEN` cannot read team reviewers, so the action now exchanges a token for the calling repository with `checks`, `members`, `pull_requests` and `statuses` read. The calling repository needs a token exchange policy that grants those permissions.
-  - The `github-token` input is removed, since nothing reads it.
+- Tag the requested teams in `send-dependabot-pr-reminders` ([#361](https://github.com/MetaMask/github-tools/pull/361))
+  - The action now exchanges a token with `checks`, `members`, `pull_requests` and `statuses` read for the calling repository, so that repository needs a token exchange policy granting them.
+  - Remove the `github-token` input.
 
 ## [1.31.0]
 
