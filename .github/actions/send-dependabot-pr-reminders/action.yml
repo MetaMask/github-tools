@@ -31,8 +31,6 @@ inputs:
 runs:
   using: composite
   steps:
-    # The workflow's own token cannot read the teams requested on a PR, so the
-    # pull requests are read with an exchanged token that has `members: read`.
     - name: Get repository token
       id: repository-token
       uses: MetaMask/github-tools/.github/actions/get-token@v1
