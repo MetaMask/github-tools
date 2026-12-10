@@ -4,7 +4,8 @@ description: 'Posts a Slack message listing open Dependabot PRs grouped by ownin
 inputs:
   github-token:
     description: 'Token used to read the pull requests of this repository.'
-    required: true
+    required: false
+    default: ${{ github.token }}
   token-exchange-url:
     description: 'The URL to exchange the OIDC token for an access token that reads MetaMask/MetaMask-planning (for topology.json).'
     required: true
