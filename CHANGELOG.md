@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Fix `send-dependabot-pr-reminders` not tagging teams, which listed every PR under the maintainer team ([#361](https://github.com/MetaMask/github-tools/pull/361))
+- Fix `send-dependabot-pr-reminders` not tagging teams and listing every PR under the maintainer team instead ([#361](https://github.com/MetaMask/github-tools/pull/361))
   - The action now gets a token from the token exchange that can read teams.
   - The calling repository needs a token exchange policy that grants `checks`, `members`, `pull_requests` and `statuses` read.
   - The `github-token` input is removed.
