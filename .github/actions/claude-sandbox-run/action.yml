@@ -1,0 +1,52 @@
+name: Run Claude Code in its sandbox
+description: Runs one prompt through Claude Code (LiteLLM gateway) in the filesystem and network sandbox, streams progress to the log, and leaves the transcript and the result line in WORK_DIR. Used by the audit autofix and repair scripts; run claude-sandbox-setup first.
+
+inputs:
+  prompt-file:
+    description: Path of the prompt file.
+    required: true
+  progress-file:
+    description: Path of the jq filter that prints the live progress. Defaults to the filter in this repository.
+    required: false
+    default: ''
+  timeout:
+    description: Inner time limit passed to timeout(1), for example 36m. Empty for none.
+    required: false
+    default: ''
+
+# The caller's job env supplies LITELLM_BASE_URL, MODEL and WORK_DIR.
+runs:
+  using: composite
+  steps:
+    - name: Run Claude Code
+      shell: bash
+      env:
+        ANTHROPIC_BASE_URL: ${{ env.LITELLM_BASE_URL }}
+        BASH_DEFAULT_TIMEOUT_MS: '1800000'
+        BASH_MAX_TIMEOUT_MS: '1800000'
+        PROMPT_FILE: ${{ inputs.prompt-file }}
+        PROGRESS_FILE: ${{ inputs.progress-file || format('{0}/../../scripts/audit-autofix/progress.jq', github.action_path) }}
+        LIMIT: ${{ inputs.timeout }}
+      run: |
+        mkdir -p ~/.cache ~/.yarn ~/.npm ~/.config ~/.ssh ~/agent-bin
+        # Yarn ignores the standard proxy variables, so the sandbox needs this wrapper.
+        real_yarn=$(command -v yarn)
+        # shellcheck disable=SC2016 # the wrapper must keep ${...} literal until it runs
+        printf '#!/usr/bin/env bash\nexport YARN_HTTP_PROXY="${YARN_HTTP_PROXY:-$HTTP_PROXY}" YARN_HTTPS_PROXY="${YARN_HTTPS_PROXY:-$HTTPS_PROXY}"\nexec %s "$@"\n' "$real_yarn" > ~/agent-bin/yarn
+        chmod +x ~/agent-bin/yarn
+        settings=$(jq -nc --arg ws "$GITHUB_WORKSPACE" --arg tmp "$RUNNER_TEMP" --arg ssh "$HOME/.ssh" --arg key "$RUNNER_TEMP/gateway-key" '{apiKeyHelper: ("cat " + $key), showThinkingSummaries: true, sandbox: {enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false, autoAllowBashIfSandboxed: true, filesystem: {denyRead: [$key], denyWrite: [$tmp, $ssh], allowWrite: [$ws, "~/.cache", "~/.yarn", "~/.npm", "~/.config"]}, network: {allowedDomains: ["registry.npmjs.org", "registry.yarnpkg.com", "repo.yarnpkg.com", "github.com", "codeload.github.com"]}}}')
+        # An inner limit leaves time to write the result file; the caller's step limit is the outer guard.
+        limit=()
+        if [ -n "$LIMIT" ]; then limit=(timeout --kill-after=30s "$LIMIT"); fi
+        # The pipe prints thinking, messages and commands to the live log; the transcript keeps everything.
+        set +e
+        PATH="$HOME/agent-bin:$PATH" "${limit[@]}" claude -p "$(cat "$PROMPT_FILE")" \
+          --model "$MODEL" --settings "$settings" \
+          --allowedTools 'Bash,Read,Edit,Write,Glob,Grep' \
+          --max-turns 120 --output-format stream-json --verbose \
+          | tee "$WORK_DIR/claude-transcript.jsonl" \
+          | jq -R --unbuffered -r -f "$PROGRESS_FILE"
+        code=${PIPESTATUS[0]}
+        set -e
+        jq -c 'select(.type == "result")' "$WORK_DIR/claude-transcript.jsonl" | tail -n 1 > "$WORK_DIR/claude-run.json"
+        exit "$code"

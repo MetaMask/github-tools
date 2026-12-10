@@ -1,0 +1,46 @@
+name: Claude Code sandbox setup
+description: Installs bubblewrap, a narrow AppArmor profile and Claude Code, and writes the gateway key file that apiKeyHelper reads. Used by the audit autofix and repair scripts.
+
+inputs:
+  gateway-key:
+    description: The LiteLLM gateway key. A composite action cannot read secrets, so the caller passes it.
+    required: true
+
+# The caller's job env supplies CLAUDE_CODE_VERSION.
+runs:
+  using: composite
+  steps:
+    - name: Install bubblewrap, socat and a narrow AppArmor profile
+      shell: bash
+      run: |
+        sudo apt-get install -y bubblewrap socat
+        # 26.04 ships a stock bwrap profile whose restricted child blocks the nested user
+        # namespace that Claude Code's seccomp helper needs, so replace it.
+        if [ -f /etc/apparmor.d/bwrap-userns-restrict ]; then
+          sudo apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict
+          sudo rm /etc/apparmor.d/bwrap-userns-restrict
+        fi
+        sudo tee /etc/apparmor.d/bwrap > /dev/null <<'EOF'
+        abi <abi/4.0>,
+        include <tunables/global>
+
+        profile bwrap /usr/bin/bwrap flags=(unconfined) {
+          userns,
+          include if exists <local/bwrap>
+        }
+        EOF
+        sudo apparmor_parser -r /etc/apparmor.d/bwrap
+        bwrap --ro-bind / / --unshare-user --dev /dev unshare -U true
+        npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+        claude --version
+
+    # CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1 would hide the key from the sandbox but also makes
+    # package.json and yarn.lock read-only there. Instead the key lives in a file that
+    # only apiKeyHelper (run by Claude outside the sandbox) can read.
+    - name: Write the gateway key file
+      shell: bash
+      env:
+        GATEWAY_KEY: ${{ inputs.gateway-key }}
+      run: |
+        install -m 600 /dev/null "$RUNNER_TEMP/gateway-key"
+        printf '%s' "$GATEWAY_KEY" > "$RUNNER_TEMP/gateway-key"
