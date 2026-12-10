@@ -1,6 +1,6 @@
 // Prints the `Closes:` lines for the open audit bot issues whose advisories are all gone.
 //
-// Usage: yarn tsx .github/scripts/audit-autofix/audit-closes.mts [--advisories <file>] [--issues <file>]
+// Usage: node .github/scripts/audit-autofix/audit-closes.mts [--advisories <file>] [--issues <file>]
 //   --advisories  ParsedAdvisory[] JSON from the audit run on the branch (default: AUDIT_CURRENT_FILE)
 //   --issues      JSON array of { number, body } instead of fetching open issues from GitHub
 import { readFileSync } from 'node:fs';

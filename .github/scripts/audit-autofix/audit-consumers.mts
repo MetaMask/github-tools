@@ -3,7 +3,7 @@
 // line, the unaffected release lines of the vulnerable package, and the age-gate state of each fix.
 // The agent works from this table instead of querying the registry by hand.
 //
-// Usage: yarn tsx .github/scripts/audit-autofix/audit-consumers.mts [--audit file] [--out file]
+// Usage: node .github/scripts/audit-autofix/audit-consumers.mts [--audit file] [--out file]
 import { readFileSync, writeFileSync } from 'node:fs';
 import semver from 'semver';
 

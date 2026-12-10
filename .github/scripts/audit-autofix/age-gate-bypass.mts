@@ -7,7 +7,7 @@
 // refresh such as `yarn up -R`, where Yarn silently keeps the older version instead of
 // reporting a quarantine.
 //
-// Usage: yarn tsx .github/scripts/audit-autofix/age-gate-bypass.mts [--allow a,b] [--preapprove a,b] [--max-rounds 5] -- <command> [args...]
+// Usage: node .github/scripts/audit-autofix/age-gate-bypass.mts [--allow a,b] [--preapprove a,b] [--max-rounds 5] -- <command> [args...]
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 

@@ -3,7 +3,7 @@
 // to packages the fix changed in yarn.lock. Exits 1 when auto changed anything
 // else; `--out` receives the reconciled block as JSON either way.
 //
-// Usage: yarn tsx .github/scripts/audit-autofix/allow-scripts-reconcile.mts --base <package.json> --auto <package.json> --before <yarn.lock> --after <yarn.lock> [--out <file>]
+// Usage: node .github/scripts/audit-autofix/allow-scripts-reconcile.mts --base <package.json> --auto <package.json> --before <yarn.lock> --after <yarn.lock> [--out <file>]
 import { readFileSync, writeFileSync } from 'node:fs';
 
 import { argValue, requiredArg } from '../shared/cli.mts';

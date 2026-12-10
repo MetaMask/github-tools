@@ -2,7 +2,7 @@
 // nothing references. A pin only counts as dead when removing every dead pin at once leaves
 // `yarn.lock` byte for byte unchanged; otherwise nothing is removed and the report says so.
 //
-// Usage: yarn tsx .github/scripts/audit-autofix/prune-dead-pins.mts [--out <file>]
+// Usage: node .github/scripts/audit-autofix/prune-dead-pins.mts [--out <file>]
 import {
   existsSync,
   readdirSync,

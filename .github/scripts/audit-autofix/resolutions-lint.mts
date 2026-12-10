@@ -1,6 +1,6 @@
 // Fails when the `resolutions` of package.json break the one-sorted-block-per-package rule.
 //
-// Usage: yarn tsx .github/scripts/audit-autofix/resolutions-lint.mts [--base <package.json>] [--head <package.json>]
+// Usage: node .github/scripts/audit-autofix/resolutions-lint.mts [--base <package.json>] [--head <package.json>]
 //   With --base, only packages the branch touched are checked; without it, every package is.
 //   With --fix, the touched packages are sorted into place in --head first.
 import { writeFileSync } from 'node:fs';

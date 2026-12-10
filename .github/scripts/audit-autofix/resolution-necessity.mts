@@ -3,7 +3,7 @@
 // Prints one line of evidence per resolution (for the PR body). Package.json and yarn.lock
 // are restored after every trial. Each trial costs one lockfile update plus one audit.
 //
-// Usage: yarn tsx .github/scripts/audit-autofix/resolution-necessity.mts --base <package.json> [--head package.json] [--out <file>]
+// Usage: node .github/scripts/audit-autofix/resolution-necessity.mts --base <package.json> [--head package.json] [--out <file>]
 import { readFileSync, writeFileSync } from 'node:fs';
 import semver from 'semver';
 
