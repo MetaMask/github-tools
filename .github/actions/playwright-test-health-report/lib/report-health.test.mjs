@@ -35,6 +35,137 @@ function findLinksByText(blocks, linkText) {
   );
 }
 
+function flakyOnlyItem(overrides) {
+  return {
+    name: 'import wallet',
+    path: 'onboarding/import.spec.ts',
+    projectName: 'ios',
+    latestClassification: 'flaky',
+    historicalBrokenCount: 1,
+    historicalFlakyCount: 2,
+    historicalInfraCount: 0,
+    brokenCount: 1,
+    flakyCount: 2,
+    infraCount: 0,
+    passedCount: 2,
+    totalRuns: 4,
+    ...overrides,
+  };
+}
+
+function renderSingleFlakyItem(item) {
+  return createSlackBlocks([item], '2026-06-24', {
+    owner: 'MetaMask',
+    repository: 'metamask-mobile',
+    branch: 'main',
+    reportTitle: 'Playwright Test Health Report',
+    topN: 15,
+    workflowsScanned: ['ci.yml'],
+    workflowCount: 1,
+    testFailureRunCount: 1,
+    otherFailedRunCount: 0,
+    lookbackDays: 1,
+    groupByProject: false,
+  });
+}
+
+function runLogUrlFor(blocks) {
+  return findLinkByText(blocks, 'run log')?.url;
+}
+
+function errorLineFor(blocks) {
+  return collectTextNodes(blocks).find((element) => element.style?.italic)
+    ?.text;
+}
+
+describe('flaky run log selection', () => {
+  const brokenRunUrl =
+    'https://github.com/MetaMask/metamask-mobile/actions/runs/10';
+  const flakyRunUrl =
+    'https://github.com/MetaMask/metamask-mobile/actions/runs/9';
+
+  it('uses the broken run when it is more recent than the flaky run', () => {
+    const blocks = renderSingleFlakyItem(
+      flakyOnlyItem({
+        lastBrokenDate: new Date('2026-06-17T10:00:00Z'),
+        lastFlakyDate: new Date('2026-06-16T10:00:00Z'),
+        lastBrokenRunUrl: brokenRunUrl,
+        lastFlakyRunUrl: flakyRunUrl,
+        lastBrokenError: 'broken boom',
+        lastFlakyError: 'flaky retry',
+      }),
+    );
+
+    expect(runLogUrlFor(blocks)).toBe(brokenRunUrl);
+    expect(errorLineFor(blocks)).toBe('broken boom');
+  });
+
+  it('uses the flaky run when it is more recent than the broken run', () => {
+    const blocks = renderSingleFlakyItem(
+      flakyOnlyItem({
+        lastBrokenDate: new Date('2026-06-16T10:00:00Z'),
+        lastFlakyDate: new Date('2026-06-17T10:00:00Z'),
+        lastBrokenRunUrl: brokenRunUrl,
+        lastFlakyRunUrl: flakyRunUrl,
+        lastBrokenError: 'broken boom',
+        lastFlakyError: 'flaky retry',
+      }),
+    );
+
+    expect(runLogUrlFor(blocks)).toBe(flakyRunUrl);
+    expect(errorLineFor(blocks)).toBe('flaky retry');
+  });
+
+  it('prefers the broken run when the flaky run has no date', () => {
+    const blocks = renderSingleFlakyItem(
+      flakyOnlyItem({
+        lastBrokenDate: new Date('2026-06-16T10:00:00Z'),
+        lastFlakyDate: undefined,
+        lastBrokenRunUrl: brokenRunUrl,
+        lastFlakyRunUrl: flakyRunUrl,
+        lastBrokenError: 'broken boom',
+        lastFlakyError: 'flaky retry',
+      }),
+    );
+
+    expect(runLogUrlFor(blocks)).toBe(brokenRunUrl);
+    expect(errorLineFor(blocks)).toBe('broken boom');
+  });
+
+  it('prefers the flaky run when the broken run has no date', () => {
+    const blocks = renderSingleFlakyItem(
+      flakyOnlyItem({
+        lastBrokenDate: undefined,
+        lastFlakyDate: new Date('2026-06-16T10:00:00Z'),
+        lastBrokenRunUrl: brokenRunUrl,
+        lastFlakyRunUrl: flakyRunUrl,
+        lastBrokenError: 'broken boom',
+        lastFlakyError: 'flaky retry',
+      }),
+    );
+
+    expect(runLogUrlFor(blocks)).toBe(flakyRunUrl);
+    expect(errorLineFor(blocks)).toBe('flaky retry');
+  });
+
+  it('falls back to the other run kind when the preferred one has no run link', () => {
+    const blocks = renderSingleFlakyItem(
+      flakyOnlyItem({
+        lastBrokenDate: new Date('2026-06-17T10:00:00Z'),
+        lastFlakyDate: new Date('2026-06-16T10:00:00Z'),
+        lastBrokenRunUrl: undefined,
+        lastBrokenRunId: undefined,
+        lastFlakyRunUrl: flakyRunUrl,
+        lastBrokenError: undefined,
+        lastFlakyError: 'flaky retry',
+      }),
+    );
+
+    expect(runLogUrlFor(blocks)).toBe(flakyRunUrl);
+    expect(errorLineFor(blocks)).toBe('flaky retry');
+  });
+});
+
 describe('summarizeTestHealth', () => {
   it('keeps historical counts when latest run passed', () => {
     const summary = summarizeTestHealth([
