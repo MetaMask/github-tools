@@ -83,6 +83,17 @@ describe('groupMention', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
   });
+
+  it('writes the plain handle when no canonical repository is configured', async () => {
+    vi.stubEnv('AUDIT_CANONICAL_REPO', '');
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    expect(await groupMention('token', 'my-team', 'owner/repo')).toBe(
+      '@my-team',
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+    vi.unstubAllEnvs();
+  });
 });
 
 describe('escaping and link targets', () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   advisoriesNamedBy,
@@ -20,6 +20,9 @@ import {
   stripClosingKeywords,
   auditIssueFilter,
 } from './audit-autofix.mts';
+
+const TITLE_PREFIX = 'Yarn Audit: new or newly blocking advisories on main';
+vi.stubEnv('AUDIT_ISSUE_TITLE_PREFIX', TITLE_PREFIX);
 
 describe('parsePorcelain', () => {
   it('reads modified, untracked and renamed entries', () => {
@@ -425,5 +428,17 @@ describe('auditIssueFilter', () => {
       'startswith("Yarn Audit: new or newly blocking advisories on main")',
     );
     expect(filter.endsWith('| .number')).toBe(true);
+  });
+
+  it('quotes the configured prefix and needs it to be set', () => {
+    vi.stubEnv('AUDIT_ISSUE_TITLE_PREFIX', 'Audit "quoted"');
+    expect(auditIssueFilter('.number')).toContain(
+      'startswith("Audit \\"quoted\\"")',
+    );
+    vi.stubEnv('AUDIT_ISSUE_TITLE_PREFIX', '');
+    expect(() => auditIssueFilter('.number')).toThrow(
+      'Set AUDIT_ISSUE_TITLE_PREFIX.',
+    );
+    vi.stubEnv('AUDIT_ISSUE_TITLE_PREFIX', TITLE_PREFIX);
   });
 });

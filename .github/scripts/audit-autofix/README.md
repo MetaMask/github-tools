@@ -30,12 +30,16 @@ Set `AUDIT_AUTOFIX_YARN_COMMAND="corepack yarn"` where plain `yarn` is not on `P
 - The agent prompts, since they name the repository's own tooling.
 - The workflows, so that each consumer keeps its own `job_workflow_ref` and token policy.
 
+## Environment the calling repository sets
+
+- `AUDIT_CANONICAL_REPO`: the real repository (`owner/name`). Only there does a stopped repair ping the Slack group, so a fork test never notifies anyone. It is also the repository used when `GITHUB_REPOSITORY` is not set.
+- `AUDIT_ISSUE_TITLE_PREFIX`: what the audit workflow starts its tracking issue titles with. Required.
+- `AUDIT_SLACK_GROUP`: the handle of the Slack user group to ping when the repair stops. Without it nobody is pinged.
+
 ## Values that are not configurable yet
 
 These still match `metamask-extension`:
 
-- `CANONICAL_REPO` in `lib/repository.mts`, which stops a fork from pinging Slack
-- the issue title prefix and author in `lib/audit-autofix.mts`
+- the issue author in `lib/audit-autofix.mts` (`github-actions[bot]`)
 - the allowed paths in `lib/audit-autofix.mts`, which include the LavaMoat policy files
-- the Slack user group in `audit-slack-reply.mts`
 - the job-name patterns in `lib/audit-repair.mts`

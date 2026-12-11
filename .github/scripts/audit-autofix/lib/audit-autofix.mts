@@ -288,8 +288,14 @@ export function advisoriesNamedBy<Advisory extends { url: string }>(
 
 export type SelectableIssue = { number: number; title: string; body: string };
 
-export const AUDIT_ISSUE_TITLE_PREFIX =
-  'Yarn Audit: new or newly blocking advisories on main';
+// What the audit workflow starts its tracking issues' titles with (`AUDIT_ISSUE_TITLE_PREFIX`).
+export function auditIssueTitlePrefix(): string {
+  const prefix = process.env.AUDIT_ISSUE_TITLE_PREFIX ?? '';
+  if (prefix.length === 0) {
+    throw new Error('Set AUDIT_ISSUE_TITLE_PREFIX.');
+  }
+  return prefix;
+}
 
 /** The audit posts its issues with the workflow's own GITHUB_TOKEN; anyone else's issue is not a bot issue. */
 export const AUDIT_ISSUE_AUTHOR = 'github-actions[bot]';
@@ -299,7 +305,7 @@ export const BY_AUDIT_BOT = `select(.user.login == "${AUDIT_ISSUE_AUTHOR}")`;
 
 // jq over the issues list: the open audit issues authored by the bot, mapped by `projection`.
 export function auditIssueFilter(projection: string): string {
-  return `.[] | select(.pull_request == null) | ${BY_AUDIT_BOT} | select(.title | startswith("${AUDIT_ISSUE_TITLE_PREFIX}")) | ${projection}`;
+  return `.[] | select(.pull_request == null) | ${BY_AUDIT_BOT} | select(.title | startswith(${JSON.stringify(auditIssueTitlePrefix())})) | ${projection}`;
 }
 
 // `open` selects every open bot issue; otherwise a comma-separated list of issue numbers.
@@ -307,9 +313,8 @@ export function selectIssues(
   issues: SelectableIssue[],
   input: string,
 ): SelectableIssue[] {
-  const audit = issues.filter(({ title }) =>
-    title.startsWith(AUDIT_ISSUE_TITLE_PREFIX),
-  );
+  const prefix = auditIssueTitlePrefix();
+  const audit = issues.filter(({ title }) => title.startsWith(prefix));
   if (input.trim() === 'open') {
     return audit;
   }

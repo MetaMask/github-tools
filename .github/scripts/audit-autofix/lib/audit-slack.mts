@@ -1,5 +1,5 @@
 import { escapeForSlack } from '../../shared/slack-blocks.mts';
-import { CANONICAL_REPO } from './repository.mts';
+import { canonicalRepo } from './repository.mts';
 
 // Slack side of the audit: the audit's own post records where it landed, and the autofix and
 // repair workflows reply in that thread.
@@ -83,7 +83,7 @@ export async function groupMention(
   handle: string,
   repo = process.env.GITHUB_REPOSITORY,
 ): Promise<string> {
-  if (repo !== CANONICAL_REPO) {
+  if (repo === undefined || repo !== canonicalRepo()) {
     return `@${handle}`;
   }
   try {

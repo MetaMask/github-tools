@@ -60,9 +60,10 @@ async function main(): Promise<void> {
   }
 
   const kind = (argValue('--kind') ?? 'opened') as ReplyInput['kind'];
+  const group = process.env.AUDIT_SLACK_GROUP ?? '';
   const mention =
-    kind === 'stopped'
-      ? await groupMention(token, 'metamask-extension-platform', repo)
+    kind === 'stopped' && group.length > 0
+      ? await groupMention(token, group, repo)
       : undefined;
   const text = buildReply({
     kind,
