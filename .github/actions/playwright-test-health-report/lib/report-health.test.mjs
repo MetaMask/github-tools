@@ -78,6 +78,66 @@ function errorLineFor(blocks) {
     ?.text;
 }
 
+describe('section titles', () => {
+  it('explains what each section means for readers of the report', () => {
+    const blocks = createSlackBlocks(
+      [
+        flakyOnlyItem({ name: 'flaky one' }),
+        flakyOnlyItem({
+          name: 'broken one',
+          latestClassification: 'broken',
+          historicalBrokenCount: 3,
+          historicalFlakyCount: 0,
+          passedCount: 1,
+          totalRuns: 4,
+          lastBrokenError: 'boom',
+          lastBrokenRunUrl:
+            'https://github.com/MetaMask/metamask-mobile/actions/runs/10',
+        }),
+        flakyOnlyItem({
+          name: 'infra one',
+          latestClassification: 'infra',
+          historicalBrokenCount: 0,
+          historicalFlakyCount: 0,
+          brokenCount: 0,
+          flakyCount: 0,
+          historicalInfraCount: 1,
+          infraCount: 1,
+          lastInfraError: 'setup failed',
+          lastInfraRunUrl:
+            'https://github.com/MetaMask/metamask-mobile/actions/runs/11',
+        }),
+      ],
+      '2026-06-24',
+      {
+        owner: 'MetaMask',
+        repository: 'metamask-mobile',
+        branch: 'main',
+        reportTitle: 'Playwright Test Health Report',
+        topN: 15,
+        workflowsScanned: ['ci.yml'],
+        workflowCount: 1,
+        testFailureRunCount: 1,
+        otherFailedRunCount: 0,
+        lookbackDays: 1,
+        groupByProject: false,
+      },
+    );
+
+    const headers = collectTextNodes(blocks)
+      .filter((element) => element.style?.bold)
+      .map((element) => element.text);
+
+    expect(headers).toContain(
+      'Failing (failed in the latest run, or in every run in the window)',
+    );
+    expect(headers).toContain(
+      'Flaky (passed on retry or failed some runs, but not all)',
+    );
+    expect(headers).toContain('Infra (setup failed, no tests ran)');
+  });
+});
+
 describe('flaky run log selection', () => {
   const brokenRunUrl =
     'https://github.com/MetaMask/metamask-mobile/actions/runs/10';

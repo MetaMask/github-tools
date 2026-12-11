@@ -166,7 +166,7 @@ function infraSection(items) {
   return {
     items,
     emoji: 'warning',
-    title: 'Infra (setup failed)',
+    title: 'Infra (setup failed, no tests ran)',
     runKind: 'infra',
     statusText: (test) =>
       `setup failed ${formatRunRate(test.historicalInfraCount ?? test.infraCount, test.totalRuns)}`,
@@ -178,7 +178,7 @@ function failingSection(items) {
   return {
     items,
     emoji: 'x',
-    title: 'Failing',
+    title: 'Failing (failed in the latest run, or in every run in the window)',
     runKind: 'broken',
     statusText: (test) => {
       const broken = test.historicalBrokenCount ?? test.brokenCount ?? 0;
@@ -194,7 +194,7 @@ function flakySection(items) {
   return {
     items,
     emoji: 'large_yellow_circle',
-    title: 'Flaky',
+    title: 'Flaky (passed on retry or failed some runs, but not all)',
     runKind: 'flaky',
     statusText: (test) => formatFlakyHistory(test),
     error: (test) => {
