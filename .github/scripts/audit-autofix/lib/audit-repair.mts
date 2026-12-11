@@ -45,10 +45,20 @@ export const LOG_CLASSIFIED_JOB = /^Test lint\b/iu;
 /** The setup action's install step; its log tells a stale allowScripts entry from a real install failure. */
 export const SETUP_STEP = /^Checkout and setup environment$/iu;
 
+// The health checks' last step prints `git diff` when an earlier step rewrote a tracked file; the diff names the file.
+const HEALTH_JOB = /Repository health checks$/iu;
+const WORKING_TREE_STEP = /^Check working tree$/iu;
+
+// An allowScripts entry is the only `package.json` line whose key holds a `#version`.
+const ALLOW_SCRIPTS_DIFF =
+  /diff --git a\/package\.json[\s\S]*?^\S+ [-+]\s+"[^"\n]+#[^"\n]+": (?:true|false),?\s*$/mu;
+
 // Whether the planner needs the log of this failed job to classify it.
 export const needsLog = (job: FailedJob): boolean =>
   LOG_CLASSIFIED_JOB.test(job.name) ||
-  job.failedSteps.some((step) => SETUP_STEP.test(step));
+  job.failedSteps.some((step) => SETUP_STEP.test(step)) ||
+  (HEALTH_JOB.test(job.name) &&
+    job.failedSteps.some((step) => WORKING_TREE_STEP.test(step)));
 
 // First match wins, so the narrow step rules come before the broad job rules.
 const RULES: Rule[] = [
@@ -58,7 +68,7 @@ const RULES: Rule[] = [
   // Stays red while an advisory the autofix cannot fix remains (a major jump); the repair loop cannot change that.
   {
     kind: 'cascade',
-    job: /Repository health checks$/iu,
+    job: HEALTH_JOB,
     step: /^Audit --/iu,
   },
   // `yarn --immutable` itself fails when a package has no allowScripts entry, so every job dies in setup.
@@ -66,6 +76,18 @@ const RULES: Rule[] = [
     kind: 'allow-scripts',
     step: SETUP_STEP,
     log: /dependencies without configuration/iu,
+  },
+  {
+    kind: 'allow-scripts',
+    job: HEALTH_JOB,
+    step: WORKING_TREE_STEP,
+    log: ALLOW_SCRIPTS_DIFF,
+  },
+  {
+    kind: 'dedupe',
+    job: HEALTH_JOB,
+    step: WORKING_TREE_STEP,
+    log: /diff --git a\/yarn\.lock /u,
   },
   { kind: 'dedupe', step: /Detect yarn lock deduplications/iu },
   { kind: 'allow-scripts', step: /allow-scripts/iu },

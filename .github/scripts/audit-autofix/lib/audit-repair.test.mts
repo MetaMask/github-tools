@@ -131,6 +131,56 @@ describe('classifyJob', () => {
     ).not.toBe('lavamoat-policy');
   });
 
+  describe('a dirty working tree in the health checks', () => {
+    const stamp = '2026-12-11T02:51:16.0701445Z';
+    const tree = (...lines: string[]): FailedJob => ({
+      ...health,
+      failedSteps: ['Check working tree'],
+      log: lines.map((line) => `${stamp} ${line}`).join('\n'),
+    });
+
+    it('classifies a rewritten allowScripts entry as allow-scripts', () => {
+      const job = tree(
+        'diff --git a/package.json b/package.json',
+        '@@ -865,7 +865,6 @@',
+        '       "@swc/core#1.16.2": true,',
+        '-      "eslint-import-resolver-typescript>unrs-resolver#1.12.2": false,',
+        '       "gulp>undertaker>es6-weak-map>es5-ext#0.10.64": false',
+      );
+
+      expect(needsLog(job)).toBe(true);
+      expect(classifyJob(job)).toBe('allow-scripts');
+      expect(decide([job])).toMatchObject({
+        action: 'repair',
+        steps: ['allow-scripts'],
+      });
+    });
+
+    it('classifies a rewritten lockfile as dedupe', () => {
+      const job = tree(
+        'diff --git a/yarn.lock b/yarn.lock',
+        '-  version: 1.12.2',
+      );
+
+      expect(classifyJob(job)).toBe('dedupe');
+    });
+
+    it('leaves another rewritten file unknown', () => {
+      const job = tree(
+        'diff --git a/package.json b/package.json',
+        '-  "name": "old",',
+      );
+
+      expect(classifyJob(job)).toBe('unknown');
+    });
+
+    it('does not fetch the log of another job failing the same step', () => {
+      expect(
+        needsLog({ name: 'Other job', failedSteps: ['Check working tree'] }),
+      ).toBe(false);
+    });
+  });
+
   it('classifies an unrecognised job as unknown', () => {
     expect(classifyJob({ name: 'Deploy docs', failedSteps: ['Push'] })).toBe(
       'unknown',
