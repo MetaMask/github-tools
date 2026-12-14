@@ -208,6 +208,7 @@ jobs:
 
           published="$(cat "$RUNNER_TEMP/published.txt" 2>/dev/null || true)"
           failed="$(cat "$RUNNER_TEMP/failed.txt" 2>/dev/null || true)"
+          quoted_failed="> ${failed//$'\n'/$'\n'> }"
 
           if [[ -n "$published" ]]; then
             echo -n "Preview builds have been published." > preview-build-message.txt
@@ -232,11 +233,12 @@ jobs:
           if [[ -n "$failed" ]]; then
             cat <<-MSGEOF >> preview-build-message.txt
 
-          The following packages failed to publish. [See the workflow run for details](https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}).
-
-          \`\`\`
-          ${failed}
-          \`\`\`
+          > [!WARNING]
+          > The following packages failed to publish. [See the workflow run for details](https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}).
+          >
+          > \`\`\`
+          ${quoted_failed}
+          > \`\`\`
           MSGEOF
           fi
 
