@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Show packages that failed to publish in a warning alert in the preview build comment of the `publish-preview-oidc` workflow ([#366](https://github.com/MetaMask/github-tools/pull/366))
+
 ## [1.31.1]
 
 ### Fixed
