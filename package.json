@@ -36,7 +36,7 @@
     "@slack/web-api": "^6.0.0",
     "@slack/webhook": "^7.0.6",
     "@types/luxon": "^3.3.0",
-    "axios": "^0.24.0",
+    "axios": "^0.34.0",
     "execa": "^9.5.2",
     "googleapis": "144.0.0",
     "luxon": "^3.3.0",
