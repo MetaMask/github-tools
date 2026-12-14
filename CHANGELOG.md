@@ -11,11 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Uncategorized
 
-- feat(playwright-test-health-report): explain what each section means in its title ([#365](https://github.com/MetaMask/github-tools/pull/365))
-- feat(playwright-test-health-report): classify over lookback window and split by project ([#362](https://github.com/MetaMask/github-tools/pull/362))
 
 ### Changed
 
+- Explain what each section means in its title in the `playwright-test-health-report` workflow ([#365](https://github.com/MetaMask/github-tools/pull/365))
+- Classify over lookback window and split by project in the `playwright-test-health-report` workflow ([#362](https://github.com/MetaMask/github-tools/pull/362))
 - Show packages that failed to publish in a warning alert in the preview build comment of the `publish-preview-oidc` workflow ([#366](https://github.com/MetaMask/github-tools/pull/366))
 
 ## [1.31.1]
