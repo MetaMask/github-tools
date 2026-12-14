@@ -7,8 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.32.0]
+
 ### Changed
 
+- Explain what each section means in its title in the `playwright-test-health-report` workflow ([#365](https://github.com/MetaMask/github-tools/pull/365))
+- Classify over lookback window and split by project in the `playwright-test-health-report` workflow ([#362](https://github.com/MetaMask/github-tools/pull/362))
 - Show packages that failed to publish in a warning alert in the preview build comment of the `publish-preview-oidc` workflow ([#366](https://github.com/MetaMask/github-tools/pull/366))
 
 ## [1.31.1]
@@ -425,7 +429,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Some inputs were renamed for consistency across actions.
 - Bump `actions/checkout` and `actions/setup-node` to `v6` ([#173](https://github.com/MetaMask/github-tools/pull/173))
 
-[Unreleased]: https://github.com/MetaMask/github-tools/compare/v1.31.1...HEAD
+[Unreleased]: https://github.com/MetaMask/github-tools/compare/v1.32.0...HEAD
+[1.32.0]: https://github.com/MetaMask/github-tools/compare/v1.31.1...v1.32.0
 [1.31.1]: https://github.com/MetaMask/github-tools/compare/v1.31.0...v1.31.1
 [1.31.0]: https://github.com/MetaMask/github-tools/compare/v1.30.0...v1.31.0
 [1.30.0]: https://github.com/MetaMask/github-tools/compare/v1.29.0...v1.30.0
