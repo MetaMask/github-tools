@@ -9,9 +9,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.32.0]
 
-### Uncategorized
-
-
 ### Changed
 
 - Explain what each section means in its title in the `playwright-test-health-report` workflow ([#365](https://github.com/MetaMask/github-tools/pull/365))
