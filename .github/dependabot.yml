@@ -13,3 +13,10 @@ updates:
     target-branch: 'main'
     versioning-strategy: 'increase-if-necessary'
     open-pull-requests-limit: 10
+  - package-ecosystem: 'npm'
+    directory: '/.github/actions/claude-sandbox-setup'
+    schedule:
+      interval: 'weekly'
+    allow:
+      - dependency-name: '@anthropic-ai/claude-code'
+    open-pull-requests-limit: 1
