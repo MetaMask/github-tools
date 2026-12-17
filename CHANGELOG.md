@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Add the dependency guard modules of the audit autofix: the age gate, the `allowScripts` reconcile, the dead-pin and resolution checks, the lockfile churn guard and the patch guard ([#369](https://github.com/MetaMask/github-tools/pull/369))
+- Add the core of the audit autofix: select the open audit issues, check the agent's result, write the pull request body and reply in the Slack thread of the audit post ([#370](https://github.com/MetaMask/github-tools/pull/370))
 
 ## [1.32.0]
 
