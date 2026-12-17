@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.33.0]
+
 ### Added
 
 - Add the dependency guard modules of the audit autofix: the age gate, the `allowScripts` reconcile, the dead-pin and resolution checks, the lockfile churn guard and the patch guard ([#369](https://github.com/MetaMask/github-tools/pull/369))
@@ -436,7 +438,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Some inputs were renamed for consistency across actions.
 - Bump `actions/checkout` and `actions/setup-node` to `v6` ([#173](https://github.com/MetaMask/github-tools/pull/173))
 
-[Unreleased]: https://github.com/MetaMask/github-tools/compare/v1.32.0...HEAD
+[Unreleased]: https://github.com/MetaMask/github-tools/compare/v1.33.0...HEAD
+[1.33.0]: https://github.com/MetaMask/github-tools/compare/v1.32.0...v1.33.0
 [1.32.0]: https://github.com/MetaMask/github-tools/compare/v1.31.1...v1.32.0
 [1.31.1]: https://github.com/MetaMask/github-tools/compare/v1.31.0...v1.31.1
 [1.31.0]: https://github.com/MetaMask/github-tools/compare/v1.30.0...v1.31.0
